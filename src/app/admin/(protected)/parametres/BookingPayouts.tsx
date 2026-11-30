@@ -27,7 +27,7 @@ function totals(rows: PayoutRow[], pick: (r: PayoutRow) => number | null): strin
  * Monthly reconciliation of Booking.com payouts: for the stays that ended in the month,
  * what guests paid, what Booking keeps, what it must wire, and whether the money arrived.
  */
-export default function VersementsBookingPage() {
+export function BookingPayouts() {
   const [data, setData] = useState<{ rows: PayoutRow[]; rate: number | null } | null>(null);
   const [month, setMonth] = useState(() => format(new Date(), "yyyy-MM"));
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -96,10 +96,10 @@ export default function VersementsBookingPage() {
   const card = "bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl p-4";
 
   return (
-    <div className="p-4 md:p-8 max-w-6xl">
-      <h1 className="text-2xl font-semibold text-gray-900 dark:text-white mb-1">Versements Booking</h1>
+    <div>
+      <h2 className="text-sm font-semibold text-gray-900 dark:text-white mb-1">Versements Booking</h2>
       <p className="text-sm text-gray-400 mb-6">
-        Les séjours terminés dans le mois : ce que le client a payé, la commission, le net que Booking doit virer. Comparez avec le relevé Booking.
+        Les séjours terminés dans le mois : ce que le client a payé, la commission, le net que Booking doit virer. Comparez avec le relevé Booking. Pour la commission, recopiez « Commission estimée » depuis la page de la réservation sur Booking : elle ne porte pas sur la taxe de séjour, le pourcentage ci-dessous n’est qu’une approximation.
       </p>
 
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">

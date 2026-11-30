@@ -97,12 +97,16 @@ export function BookingComPanel({ reservationId, currency, total, balance, commi
         )}
       </div>
 
+      <p className="text-[11px] text-gray-500 dark:text-white/50">
+        Montant exact : « Commission estimée » sur la page de la réservation dans l’extranet Booking.
+      </p>
+
       <p className="text-xs text-gray-700 dark:text-white/70">
         {commission === null
           ? "Commission non renseignée : le net attendu est inconnu."
           : <>Net attendu de Booking : <strong>{formatMoney(roundMoney(total - commission))} {currency}</strong>{receivedAt ? ` · reçu le ${receivedAt.split("-").reverse().join("/")}` : " · pas encore reçu"}</>}
         {" "}
-        <Link href="/admin/versements-booking" className="underline">Versements Booking</Link>
+        <Link href="/admin/parametres?tab=booking" className="underline">Versements Booking</Link>
       </p>
       {error && <p className="text-xs text-red-500">{error}</p>}
     </div>

@@ -8,14 +8,13 @@ import { useTheme } from "next-themes";
 import {
   LayoutDashboard, BedDouble, Zap, Sun, UtensilsCrossed,
   MessageSquareQuote, CalendarCheck, Mail, Settings, LogOut, Images, Moon, BookOpen, Tag, FileText, Car,
-  Menu, X, Banknote,
+  Menu, X,
 } from "lucide-react";
 
 const links = [
   { href: "/admin", label: "Tableau de bord", icon: LayoutDashboard, exact: true },
   { href: "/admin/reservations", label: "Réservations", icon: CalendarCheck },
   { href: "/admin/devis", label: "Devis", icon: FileText },
-  { href: "/admin/versements-booking", label: "Versements Booking", icon: Banknote },
   { href: "/admin/hebergements", label: "Hébergements", icon: BedDouble },
   { href: "/admin/activites", label: "Activités", icon: Zap },
   { href: "/admin/day-pass", label: "Day Pass", icon: Sun },
