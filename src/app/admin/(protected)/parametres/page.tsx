@@ -1,11 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { BankDetailsCard } from "./BankDetailsCard";
+import { BookingPayouts } from "./BookingPayouts";
+
+const TABS = [
+  { key: "general", label: "Général" },
+  { key: "booking", label: "Versements Booking" },
+] as const;
 
 export default function ParametresPage() {
   const { data: session } = useSession();
+  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("general");
+  // A link from a reservation opens the payouts directly (?tab=booking).
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "booking") setTab("booking");
+  }, []);
   const [current, setCurrent] = useState("");
   const [newPwd, setNewPwd] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -40,8 +51,25 @@ export default function ParametresPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-lg">
-      <h1 className="text-2xl font-semibold text-gray-900 dark:text-white mb-8">Paramètres</h1>
+    <div className={`p-4 sm:p-6 lg:p-8 ${tab === "booking" ? "max-w-6xl" : "max-w-lg"}`}>
+      <h1 className="text-2xl font-semibold text-gray-900 dark:text-white mb-4">Paramètres</h1>
+
+      <div role="tablist" className="flex gap-1 border-b border-gray-200 dark:border-white/10 mb-6">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.key}
+            onClick={() => setTab(t.key)}
+            className={`px-3 py-2 text-sm border-b-2 -mb-px cursor-pointer ${tab === t.key ? "border-amber-500 text-gray-900 dark:text-white font-medium" : "border-transparent text-gray-400"}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "booking" ? <BookingPayouts /> : <>
 
       <div className="bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl p-6 mb-6">
         <h2 className="text-sm font-semibold text-gray-900 dark:text-white mb-1">Compte admin</h2>
@@ -78,6 +106,7 @@ export default function ParametresPage() {
           </button>
         </form>
       </div>
+      </>}
     </div>
   );
 }
