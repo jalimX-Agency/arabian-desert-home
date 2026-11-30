@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion, useInView } from "framer-motion";
 import { CTASection } from "@/components/arabian/CTASection";
 import { useLanguage, withLocale, pickLocalized } from "@/lib/i18n/context";
+import { GroupOnlyBadge } from "@/components/arabian/GroupOnlyBadge";
 import { Clock, Check, Bus, Calendar, ArrowRight } from "lucide-react";
 
 interface Activity {
@@ -23,6 +24,7 @@ interface Activity {
   price: number;
   originalPrice?: number | null;
   currency: string;
+  minAdults?: number;
   image: string;
   category: string;
   includes: string;
@@ -193,6 +195,7 @@ export function LesActivitesContent({ activities }: { activities: Activity[] }) 
                   </div>
                   <h3 className="heading-editorial text-xl md:text-2xl mb-2 group-hover:text-amber transition-colors duration-400">{pickLocalized(language, activity.name, activity.nameEn, activity.nameEs, activity.nameIt)}</h3>
                   <p className="text-sm text-muted-foreground mb-4 body-editorial">{pickLocalized(language, activity.description, activity.descriptionEn, activity.descriptionEs, activity.descriptionIt)}</p>
+                  <GroupOnlyBadge lang={language} min={activity.minAdults} className="mb-4" />
                   <div className="space-y-2 mb-5">
                     {pickLocalized(language, activity.includes, activity.includesEn, activity.includesEs, activity.includesIt).split(",").map((item, j) => (
                       <div key={j} className="flex items-center gap-2 text-sm text-muted-foreground/70 body-editorial">
@@ -283,6 +286,7 @@ export function LesActivitesContent({ activities }: { activities: Activity[] }) 
 
                     <h3 className="heading-editorial text-2xl md:text-3xl mb-2 group-hover:text-amber transition-colors duration-400">{pickLocalized(language, activity.name, activity.nameEn, activity.nameEs, activity.nameIt)}</h3>
                     <div className="divider-accent max-w-[80px] mb-4" />
+                    <GroupOnlyBadge lang={language} min={activity.minAdults} className="mb-4 self-start" />
                     <p className="text-sm text-muted-foreground mb-2 body-editorial">{pickLocalized(language, activity.description, activity.descriptionEn, activity.descriptionEs, activity.descriptionIt)}</p>
                     <p className="text-sm text-muted-foreground/70 leading-relaxed mb-6 body-editorial">{activity.longDescription}</p>
 

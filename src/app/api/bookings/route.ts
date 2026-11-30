@@ -47,7 +47,7 @@ export async function POST(request: Request) {
 
     let priced;
     try {
-      priced = await Promise.all(items.map((item) => priceCartItem(item)));
+      priced = await Promise.all(items.map((item) => priceCartItem({ ...item, allowClosedPeriod: false, keepPartySize: false, excludeBookingId: undefined, currencyOverride: undefined })));
     } catch (e) {
       return Response.json({ error: e instanceof Error ? e.message : "Invalid item" }, { status: 400 });
     }

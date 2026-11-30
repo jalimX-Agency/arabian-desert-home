@@ -4,6 +4,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Clock, Check, Bus, Calendar } from "lucide-react";
 import { useLanguage, withLocale, pickLocalized } from "@/lib/i18n/context";
+import { GroupOnlyBadge } from "@/components/arabian/GroupOnlyBadge";
 
 interface Activity {
   id: string;
@@ -14,6 +15,7 @@ interface Activity {
   duration: string;
   price: number;
   currency: string;
+  minAdults?: number;
   image: string;
   images: string;
   category: string;
@@ -85,6 +87,7 @@ export function ActiviteDetailContent({ activity }: { activity: Activity }) {
           >
             {activity.category}
           </motion.span>
+          <GroupOnlyBadge lang={language} min={activity.minAdults} className="ml-2 mb-3 !bg-black/50 backdrop-blur-md" />
           <motion.h1
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
