@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { roundMoney, sumMoney } from "@/lib/money";
 
-export const PAYMENT_METHODS = ["bank_transfer", "cash", "card", "other"] as const;
+export const PAYMENT_METHODS = ["bank_transfer", "cash", "card", "booking_com", "other"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export function isPaymentMethod(value: unknown): value is PaymentMethod {

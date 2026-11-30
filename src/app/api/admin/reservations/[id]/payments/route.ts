@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
+import { BOOKING_CHANNEL, getCommissionRate } from "@/lib/booking-payouts";
 import { db } from "@/lib/db";
 import { uploadToR2 } from "@/lib/r2";
 import { parseMoney, roundMoney, sumMoney } from "@/lib/money";
@@ -24,6 +25,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     select: {
       totalAmount: true, currency: true, discount: true, discountNote: true,
       depositAmount: true, depositProofUrl: true, depositProofAt: true,
+      channel: true, commission: true, payoutReceivedAt: true,
       items: { select: { status: true } },
       payments: { orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }] },
     },
@@ -44,6 +46,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     depositProofUrl: reservation.depositProofUrl,
     depositProofAt: reservation.depositProofAt,
     status: reservation.items.find((b) => b.status !== "cancelled")?.status ?? "cancelled",
+    channel: reservation.channel,
+    commission: reservation.commission,
+    commissionRate: reservation.channel === BOOKING_CHANNEL ? await getCommissionRate() : null,
+    payoutReceivedAt: reservation.payoutReceivedAt,
     legacy: false,
   });
 }
@@ -89,7 +95,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   const note = String(form.get("note") ?? "").trim().slice(0, 500) || null;
-  const sendEmail = String(form.get("sendEmail") ?? "true") !== "false";
+  // A guest who paid the platform is never emailed from here: Booking.com handles that.
+  const sendEmail = method !== "booking_com" && String(form.get("sendEmail") ?? "true") !== "false";
 
   let proofUrl: string | null = null;
   const file = form.get("proof");
