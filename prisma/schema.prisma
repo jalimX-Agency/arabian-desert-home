@@ -71,6 +71,8 @@ model Activity {
   price             Int
   originalPrice     Int?
   childPricePercent Int       @default(50)
+  /// Fewest adults a guest can book online (1 = no minimum). The admin is not bound by it.
+  minAdults         Int       @default(1)
   currency          String    @default("MAD")
   image             String
   category          String

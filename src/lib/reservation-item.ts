@@ -25,6 +25,8 @@ export interface CartItemInput {
   allowClosedPeriod?: boolean;
   /** A guest moving one of their own stays: that booking must not count against itself. */
   excludeBookingId?: string;
+  /** A guest moving the date of a booking already accepted: its party size is not re-checked. */
+  keepPartySize?: boolean;
   /** Admin-only: record this item in a currency other than the catalog item's own
    *  (e.g. an OTA/phone booking quoted in EUR). The public site never sets this. */
   currencyOverride?: string;
@@ -106,6 +108,9 @@ export async function priceCartItem(item: CartItemInput): Promise<PricedItem> {
     const date = calendarDay(item.date);
     if (!item.allowClosedPeriod && isDateBlocked(date, activity.closures)) {
       throw new Error(`${activity.name} n'est pas disponible à cette date`);
+    }
+    if (!item.allowClosedPeriod && !item.keepPartySize && guests < activity.minAdults) {
+      throw new Error(`${activity.name} est réservé aux groupes, à partir de ${activity.minAdults} adultes`);
     }
     const unitPrice = priceForDate(activity.price, activity.seasonalPrices, date);
     return {

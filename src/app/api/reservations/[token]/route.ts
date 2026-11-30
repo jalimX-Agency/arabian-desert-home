@@ -163,6 +163,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ to
         children: item.children,
         currencyOverride: item.currency,
         excludeBookingId: item.id,
+        keepPartySize: true,
       });
     } catch (e) {
       return fail("unavailable", e instanceof Error ? e.message : "Ces dates ne sont pas disponibles");

@@ -48,6 +48,7 @@ export default function ActivitesPage() {
         { key: "price", label: "Prix (actuel)", type: "number", required: true },
         { key: "originalPrice", label: "Prix original (avant remise)", type: "toggleNumber" },
         { key: "childPricePercent", label: "Prix enfant (%)", type: "number" },
+        { key: "minAdults", label: "Minimum d'adultes en ligne (1 = aucun)", type: "number", defaultValue: 1 },
         { key: "currency", label: "Devise", type: "select", options: ["MAD", "EUR"] },
         { key: "duration", label: "Durée (ex: 45 min)" },
         { key: "transportIncluded", label: "Transport inclus", type: "checkbox" },
@@ -61,7 +62,7 @@ export default function ActivitesPage() {
         { label: "Contenu EN", fieldKeys: ["nameEn", "descriptionEn", "longDescriptionEn", "includesEn"] },
         { label: "Contenu ES", fieldKeys: ["nameEs", "descriptionEs", "longDescriptionEs", "includesEs"] },
         { label: "Contenu IT", fieldKeys: ["nameIt", "descriptionIt", "longDescriptionIt", "includesIt"] },
-        { label: "Tarifs", fieldKeys: ["price", "originalPrice", "childPricePercent", "currency", "duration", "transportIncluded"] },
+        { label: "Tarifs", fieldKeys: ["price", "originalPrice", "childPricePercent", "minAdults", "currency", "duration", "transportIncluded"] },
         { label: "Médias", fieldKeys: ["image", "images"] },
       ]}
     />

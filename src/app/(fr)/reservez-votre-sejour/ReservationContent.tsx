@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage, pickLocalized } from "@/lib/i18n/context";
+import { GroupOnlyBadge } from "@/components/arabian/GroupOnlyBadge";
 import { useReveillonRedirect } from "@/components/reveillon/useReveillonRedirect";
 import { reveillonHref } from "@/lib/reveillon";
 import { useRouter } from "next/navigation";
@@ -112,6 +113,7 @@ interface Activity {
   originalPrice?: number | null;
   currency: string;
   childPricePercent: number;
+  minAdults?: number;
   image?: string;
   duration?: string;
   transportIncluded?: boolean;
@@ -530,18 +532,34 @@ export function ReservationContent() {
   // Union of every selected tent type's closed periods — a date unavailable for
   // any one of them can't work for the combined stay as currently configured.
   const suiteBlockedWindows = selectedSuites.flatMap((s) => toClosureWindows(s.closures));
+  // Fewest adults the chosen activity accepts (group-only activities).
+  const minAdultsOf = (id: string) => Math.max(1, activities.find((a) => a.id === id)?.minAdults ?? 1);
+  const primaryMinAdults = primaryType === "activity" ? minAdultsOf(activityId) : 1;
+  const addOnMinAdults = minAdultsOf(addOnActivityId);
   const maxAdults =
     primaryType === "suite"
       ? selectedSuites.length > 0
         ? selectedSuites.reduce((sum, s) => sum + s.maxGuests * (tentQuantities[s.id] ?? 0), 0)
         : 10
-      : 20;
+      : primaryMinAdults > 1 ? 100 : 20;
   const maxChildren =
     primaryType === "suite"
       ? selectedSuites.length > 0
         ? selectedSuites.reduce((sum, s) => sum + s.maxChildren * (tentQuantities[s.id] ?? 0), 0)
         : 6
       : 10;
+
+  // Picking a group activity raises the party to its minimum; leaving it goes back to two.
+  function chooseActivity(id: string) {
+    const min = minAdultsOf(id);
+    setPrimaryAdults((n) => (min > 1 ? Math.max(n, min) : primaryMinAdults > 1 ? 2 : n));
+    setActivityId(id);
+  }
+  function chooseAddOnActivity(id: string) {
+    const min = minAdultsOf(id);
+    setAddOnAdults((n) => (min > 1 ? Math.max(n, min) : addOnMinAdults > 1 ? 2 : n));
+    setAddOnActivityId(id);
+  }
 
   function setTentQuantity(suiteId: string, qty: number) {
     setTentQuantities((prev) => ({ ...prev, [suiteId]: Math.max(0, qty) }));
@@ -1186,7 +1204,7 @@ export function ReservationContent() {
                               <button
                                 key={act.id}
                                 type="button"
-                                onClick={() => setActivityId(act.id)}
+                                onClick={() => chooseActivity(act.id)}
                                 className={`relative overflow-hidden rounded-2xl text-left transition-all duration-400 cursor-pointer snap-start shrink-0 w-[200px] ${
                                   activityId === act.id
                                     ? "border-2 border-amber bg-amber/[0.08]"
@@ -1199,6 +1217,7 @@ export function ReservationContent() {
                                 <div className="p-3">
                                   <p className="font-serif text-sm mb-1">{name}</p>
                                   {act.duration && <p className="text-xs text-muted-foreground">{act.duration}</p>}
+                                  <GroupOnlyBadge lang={language} min={act.minAdults} className="mt-1 !px-2 !py-0.5 !text-[10px]" />
                                   {cardPrice === null ? (
                                     <p className="text-[10px] text-amber/80 mt-1">
                                       {t("booking2.priceAfterDates")}
@@ -1330,10 +1349,11 @@ export function ReservationContent() {
                         {t("booking2.tentPriceFixedNote")}
                       </p>
                     )}
+                    <GroupOnlyBadge lang={language} min={primaryMinAdults} className="mb-3" />
                     <div className="rounded-2xl border border-border/50 bg-background/50 px-4">
                       <Counter
                         value={primaryAdults}
-                        min={1}
+                        min={primaryMinAdults}
                         max={maxAdults}
                         onChange={setPrimaryAdults}
                         label={t("booking2.adults")}
@@ -1381,7 +1401,7 @@ export function ReservationContent() {
                             <button
                               key={act.id}
                               type="button"
-                              onClick={() => setAddOnActivityId(act.id)}
+                              onClick={() => chooseAddOnActivity(act.id)}
                               className={`relative overflow-hidden rounded-2xl text-left transition-all duration-400 cursor-pointer snap-start shrink-0 w-[200px] ${
                                 addOnActivityId === act.id
                                   ? "border-2 border-amber bg-amber/[0.08]"
@@ -1394,6 +1414,7 @@ export function ReservationContent() {
                               <div className="p-3">
                                 <p className="font-serif text-sm mb-1">{name}</p>
                                 {act.duration && <p className="text-xs text-muted-foreground">{act.duration}</p>}
+                                <GroupOnlyBadge lang={language} min={act.minAdults} className="mt-1 !px-2 !py-0.5 !text-[10px]" />
                                 {cardPrice !== null && (
                                   <>
                                     <div className="flex items-baseline gap-1 flex-wrap mt-1">
@@ -1432,8 +1453,9 @@ export function ReservationContent() {
                         t={t}
                       />
 
+                      <GroupOnlyBadge lang={language} min={addOnMinAdults} />
                       <div className="rounded-2xl border border-border/50 bg-background/50 px-4">
-                        <Counter value={addOnAdults} min={1} max={20} onChange={setAddOnAdults} label={t("booking2.adults")} icon={Users} />
+                        <Counter value={addOnAdults} min={addOnMinAdults} max={addOnMinAdults > 1 ? 100 : 20} onChange={setAddOnAdults} label={t("booking2.adults")} icon={Users} />
                         <Counter value={addOnChildren} min={0} max={10} onChange={setAddOnChildren} label={t("booking2.children")} icon={Baby} />
                       </div>
 
