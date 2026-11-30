@@ -780,7 +780,7 @@ const PAYMENT_I18N: Record<ReservationLang, PaymentStrings> = {
     balance: "Reste à payer sur place",
     settled: "Votre réservation est entièrement réglée.",
     attached: "Votre fiche de réservation mise à jour est jointe à cet email.",
-    methods: { bank_transfer: "Virement bancaire", cash: "Espèces", card: "Carte bancaire", other: "Autre" },
+    methods: { bank_transfer: "Virement bancaire", cash: "Espèces", card: "Carte bancaire", booking_com: "Booking.com", other: "Autre" },
   },
   en: {
     subject: "Payment received — Arabian Desert Home",
@@ -796,7 +796,7 @@ const PAYMENT_I18N: Record<ReservationLang, PaymentStrings> = {
     balance: "Balance payable on site",
     settled: "Your reservation is paid in full.",
     attached: "Your updated reservation form is attached to this email.",
-    methods: { bank_transfer: "Bank transfer", cash: "Cash", card: "Card", other: "Other" },
+    methods: { bank_transfer: "Bank transfer", cash: "Cash", card: "Card", booking_com: "Booking.com", other: "Other" },
   },
   es: {
     subject: "Pago recibido — Arabian Desert Home",
@@ -812,7 +812,7 @@ const PAYMENT_I18N: Record<ReservationLang, PaymentStrings> = {
     balance: "Saldo a pagar en el lugar",
     settled: "Su reserva está pagada en su totalidad.",
     attached: "Adjuntamos su ficha de reserva actualizada.",
-    methods: { bank_transfer: "Transferencia bancaria", cash: "Efectivo", card: "Tarjeta", other: "Otro" },
+    methods: { bank_transfer: "Transferencia bancaria", cash: "Efectivo", card: "Tarjeta", booking_com: "Booking.com", other: "Otro" },
   },
   it: {
     subject: "Pagamento ricevuto — Arabian Desert Home",
@@ -828,7 +828,7 @@ const PAYMENT_I18N: Record<ReservationLang, PaymentStrings> = {
     balance: "Saldo da pagare in loco",
     settled: "La sua prenotazione è interamente saldata.",
     attached: "In allegato la sua scheda di prenotazione aggiornata.",
-    methods: { bank_transfer: "Bonifico bancario", cash: "Contanti", card: "Carta", other: "Altro" },
+    methods: { bank_transfer: "Bonifico bancario", cash: "Contanti", card: "Carta", booking_com: "Booking.com", other: "Altro" },
   },
 };
 

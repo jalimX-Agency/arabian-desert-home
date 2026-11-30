@@ -194,6 +194,10 @@ model Reservation {
   /// Stored on R2 under a random key; cleared when the admin asks for the advance again.
   depositProofUrl String?
   depositProofAt  DateTime?
+  /// OTA reservations paid to the platform (Booking.com Payments): what the platform keeps,
+  /// in the reservation currency, and when its payout of the rest arrived. Never sent to the guest.
+  commission       Float?
+  payoutReceivedAt DateTime?
   /// Language the guest booked in (fr | en | es | it): picks the language of every
   /// email and of the fiche PDF sent to them. Existing rows default to French.
   lang        String    @default("fr")

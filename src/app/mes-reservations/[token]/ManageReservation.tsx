@@ -77,10 +77,10 @@ const DISCOUNT_LABEL: Record<Language, string> = { fr: "Réduction", en: "Discou
 
 /** Wording of the "your payments" block, per language. */
 const PAY_COPY: Record<Language, { title: string; received: string; balance: string; settled: string; methods: Record<string, string> }> = {
-  fr: { title: "Vos paiements", received: "Acompte reçu", balance: "Reste à payer sur place", settled: "Votre réservation est entièrement réglée.", methods: { bank_transfer: "Virement bancaire", cash: "Espèces", card: "Carte bancaire", other: "Autre" } },
-  en: { title: "Your payments", received: "Advance received", balance: "Balance payable on site", settled: "Your reservation is paid in full.", methods: { bank_transfer: "Bank transfer", cash: "Cash", card: "Card", other: "Other" } },
-  es: { title: "Sus pagos", received: "Anticipo recibido", balance: "Saldo a pagar en el lugar", settled: "Su reserva está pagada en su totalidad.", methods: { bank_transfer: "Transferencia bancaria", cash: "Efectivo", card: "Tarjeta", other: "Otro" } },
-  it: { title: "I suoi pagamenti", received: "Acconto ricevuto", balance: "Saldo da pagare in loco", settled: "La sua prenotazione è interamente saldata.", methods: { bank_transfer: "Bonifico bancario", cash: "Contanti", card: "Carta", other: "Altro" } },
+  fr: { title: "Vos paiements", received: "Acompte reçu", balance: "Reste à payer sur place", settled: "Votre réservation est entièrement réglée.", methods: { bank_transfer: "Virement bancaire", cash: "Espèces", card: "Carte bancaire", booking_com: "Booking.com", other: "Autre" } },
+  en: { title: "Your payments", received: "Advance received", balance: "Balance payable on site", settled: "Your reservation is paid in full.", methods: { bank_transfer: "Bank transfer", cash: "Cash", card: "Card", booking_com: "Booking.com", other: "Other" } },
+  es: { title: "Sus pagos", received: "Anticipo recibido", balance: "Saldo a pagar en el lugar", settled: "Su reserva está pagada en su totalidad.", methods: { bank_transfer: "Transferencia bancaria", cash: "Efectivo", card: "Tarjeta", booking_com: "Booking.com", other: "Otro" } },
+  it: { title: "I suoi pagamenti", received: "Acconto ricevuto", balance: "Saldo da pagare in loco", settled: "La sua prenotazione è interamente saldata.", methods: { bank_transfer: "Bonifico bancario", cash: "Contanti", card: "Carta", booking_com: "Booking.com", other: "Altro" } },
 };
 
 const DATE_LOCALES: Record<Language, Locale> = { fr, en: enGB, es: esLocale, it: itLocale };

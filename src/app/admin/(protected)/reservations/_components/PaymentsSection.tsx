@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/money";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { BookingComPanel } from "./BookingComPanel";
 
 interface PaymentRow {
   id: string;
@@ -43,6 +44,11 @@ interface PaymentsData {
   depositProofUrl?: string | null;
   depositProofAt?: string | null;
   status?: string;
+  /** Booking.com Payments. */
+  channel?: string;
+  commission?: number | null;
+  commissionRate?: number | null;
+  payoutReceivedAt?: string | null;
   legacy: boolean;
 }
 
@@ -50,6 +56,7 @@ const METHOD_LABEL: Record<string, string> = {
   bank_transfer: "Virement bancaire",
   cash: "Espèces",
   card: "Carte bancaire",
+  booking_com: "Booking.com",
   other: "Autre",
 };
 
@@ -141,6 +148,20 @@ export function PaymentsSection({ reservationId, hasReservation, onChanged }: { 
               {data.discountNote ? ` (${data.discountNote})` : ""}
               <span className="text-gray-400"> · total des prestations {formatMoney((data.total ?? 0) + data.discount)} {currency}</span>
             </p>
+          )}
+
+          {data.channel === "booking.com" && (
+            <BookingComPanel
+              key={`${data.commission ?? ""}-${data.balance}`}
+              reservationId={reservationId}
+              currency={currency}
+              total={data.total ?? 0}
+              balance={data.balance ?? 0}
+              commission={data.commission ?? null}
+              rate={data.commissionRate ?? null}
+              receivedAt={data.payoutReceivedAt?.slice(0, 10) ?? null}
+              onChanged={() => { void load(); onChanged?.(); }}
+            />
           )}
 
           {(data.status === "awaiting_payment" || data.status === "payment_review") && (

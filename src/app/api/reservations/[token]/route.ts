@@ -18,6 +18,7 @@ import { dayIsReveillon, stayTouchesReveillon } from "@/lib/reveillon";
 async function loadReservation(token: string) {
   return db.reservation.findUnique({
     where: { accessToken: token },
+    omit: { commission: true, payoutReceivedAt: true },
     include: {
       items: {
         include: {

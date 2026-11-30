@@ -61,6 +61,7 @@ export async function createGuestReservation(o: NewReservation, headers: Headers
         })),
       },
     },
+    omit: { commission: true, payoutReceivedAt: true },
     include: { items: { include: { suite: true, activity: true, dayPass: true } } },
   });
 
