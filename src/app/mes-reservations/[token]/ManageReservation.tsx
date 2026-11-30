@@ -1,5 +1,6 @@
 "use client";
 
+import { depositIsNonRefundable, depositNonRefundableNote } from "@/lib/payment-policy";
 import { localDay } from "@/lib/calendar-day";
 import { toISODay } from "@/lib/tent-stay";
 
@@ -599,8 +600,11 @@ export function ManageReservation() {
     return false;
   }
 
+  const nonRefundable = !!reservation && depositIsNonRefundable(reservation.createdAt, reservation.items);
+  const withDepositWarning = (question: string) => (nonRefundable ? `${question}\n\n${depositNonRefundableNote(language)}` : question);
+
   async function handleCancelItem(itemId: string) {
-    if (!confirm(c.confirmCancelItem)) return;
+    if (!confirm(withDepositWarning(c.confirmCancelItem))) return;
     setBusyItemId(itemId);
     const ok = await patch({ action: "cancelItem", itemId });
     toast(ok
@@ -632,7 +636,7 @@ export function ManageReservation() {
   }
 
   async function handleCancelAll() {
-    if (!confirm(c.confirmCancelAll)) return;
+    if (!confirm(withDepositWarning(c.confirmCancelAll))) return;
     setCancellingAll(true);
     const ok = await patch({ action: "cancelAll" });
     toast(ok
@@ -698,6 +702,7 @@ export function ManageReservation() {
                   depositAmount={reservation.depositAmount ?? null}
                   depositProofAt={reservation.depositProofAt ?? null}
                   currency={reservation.currency}
+                  nonRefundable={nonRefundable}
                   onSent={load}
                 />
               )}

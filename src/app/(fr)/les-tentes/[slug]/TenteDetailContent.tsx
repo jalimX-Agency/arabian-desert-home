@@ -1,5 +1,6 @@
 "use client";
 
+import { depositShortLabel } from "@/lib/payment-policy";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowLeft, Users, Maximize2, Star, Check, Wind, BedDouble, ArrowRight } from "lucide-react";
@@ -14,7 +15,6 @@ interface Suite {
   longDescription: string;
   price: number;
   currency: string;
-  freeCancellationDays?: number;
   features: string;
   amenities: string;
   image: string;
@@ -48,11 +48,11 @@ interface Suite {
 const smoothEase = [0.25, 0.46, 0.45, 0.94] as const;
 
 /** The price is not shown here: it depends on the dates, which are chosen when booking. */
-const HINT: Record<string, { price: string; cancel: (n: number) => string }> = {
-  fr: { price: "Prix selon vos dates", cancel: (n) => `Annulation gratuite jusqu'à ${n} jour${n > 1 ? "s" : ""} avant l'arrivée` },
-  en: { price: "Price depends on your dates", cancel: (n) => `Free cancellation up to ${n} day${n > 1 ? "s" : ""} before arrival` },
-  es: { price: "Precio según sus fechas", cancel: (n) => `Cancelación gratuita hasta ${n} día${n > 1 ? "s" : ""} antes de la llegada` },
-  it: { price: "Prezzo in base alle date", cancel: (n) => `Cancellazione gratuita fino a ${n} giorn${n > 1 ? "i" : "o"} prima dell'arrivo` },
+const HINT: Record<string, { price: string }> = {
+  fr: { price: "Prix selon vos dates" },
+  en: { price: "Price depends on your dates" },
+  es: { price: "Precio según sus fechas" },
+  it: { price: "Prezzo in base alle date" },
 };
 
 export function TenteDetailContent({ suite }: { suite: Suite }) {
@@ -271,7 +271,7 @@ export function TenteDetailContent({ suite }: { suite: Suite }) {
             transition={{ duration: 0.8, delay: 0.2, ease: smoothEase }}
             className="body-editorial text-muted-foreground mb-8"
           >
-            {hint.price} · {hint.cancel(suite.freeCancellationDays ?? 3)}
+            {hint.price} · {depositShortLabel(language)}
           </motion.p>
           <motion.div
             initial={{ opacity: 0, y: 20 }}

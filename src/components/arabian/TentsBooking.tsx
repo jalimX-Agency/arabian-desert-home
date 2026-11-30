@@ -1,5 +1,6 @@
 "use client";
 
+import { depositShortLabel } from "@/lib/payment-policy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BedDouble, CalendarDays, Check, ChevronLeft, ChevronRight, Info, Maximize2, Users, Wind } from "lucide-react";
@@ -8,7 +9,6 @@ import { useReveillonRedirect } from "@/components/reveillon/useReveillonRedirec
 import {
   addDaysISO,
   bookingQuery,
-  freeCancellationUntil,
   nightsBetweenISO,
   parseISODay,
   parseTentPicks,
@@ -48,7 +48,6 @@ export interface TentSuite {
   size: string;
   hasAC: boolean;
   units: number;
-  freeCancellationDays: number;
   currency: string;
 }
 
@@ -87,8 +86,8 @@ function quickStays(today: string): { key: "tonight" | "tomorrow" | "weekend"; c
 const COPY: Record<Language, {
   title: string; subtitle: string; arrival: string; departure: string; adults: string; children: string;
   nights: (n: number) => string; pickDates: string; pickDatesShort: string; priceFor: (n: number) => string;
-  perNight: string; breakfast: string; freeUntil: (d: string) => string; freeDays: (n: number) => string;
-  notFree: string; onlyLeft: (n: number) => string; soldOut: string; closed: string; howMany: string;
+  perNight: string; breakfast: string;
+ onlyLeft: (n: number) => string; soldOut: string; closed: string; howMany: string;
   reserve: string; total: string; tents: (n: number) => string; details: string; maxAdults: (n: number) => string;
   maxChildren: (n: number) => string; needed: (n: number) => string; notEnough: string; loading: string;
   error: string; fits: string; photo: (i: number, n: number) => string; none: string; selectTents: string;
@@ -101,9 +100,6 @@ const COPY: Record<Language, {
     pickDates: "Choisissez vos dates pour voir le prix", pickDatesShort: "Prix selon vos dates",
     priceFor: (n) => `Prix pour ${n} nuit${n > 1 ? "s" : ""}`, perNight: "par nuit en moyenne",
     breakfast: "Petit-déjeuner inclus",
-    freeUntil: (d) => `Annulation gratuite jusqu'au ${d}`,
-    freeDays: (n) => `Annulation gratuite jusqu'à ${n} jour${n > 1 ? "s" : ""} avant l'arrivée`,
-    notFree: "Annulation non gratuite pour ces dates",
     onlyLeft: (n) => `Plus que ${n} disponible${n > 1 ? "s" : ""}`, soldOut: "Complet sur ces dates",
     closed: "Non disponible sur ces dates", howMany: "Nombre de tentes",
     reserve: "Je réserve", total: "Total", tents: (n) => `${n} tente${n > 1 ? "s" : ""}`,
@@ -123,9 +119,6 @@ const COPY: Record<Language, {
     pickDates: "Choose your dates to see the price", pickDatesShort: "Price depends on your dates",
     priceFor: (n) => `Price for ${n} night${n > 1 ? "s" : ""}`, perNight: "per night on average",
     breakfast: "Breakfast included",
-    freeUntil: (d) => `Free cancellation until ${d}`,
-    freeDays: (n) => `Free cancellation up to ${n} day${n > 1 ? "s" : ""} before arrival`,
-    notFree: "Not free to cancel for these dates",
     onlyLeft: (n) => `Only ${n} left`, soldOut: "Sold out for these dates",
     closed: "Not available on these dates", howMany: "Number of tents",
     reserve: "Reserve", total: "Total", tents: (n) => `${n} tent${n > 1 ? "s" : ""}`,
@@ -145,9 +138,6 @@ const COPY: Record<Language, {
     pickDates: "Elija sus fechas para ver el precio", pickDatesShort: "Precio según sus fechas",
     priceFor: (n) => `Precio por ${n} noche${n > 1 ? "s" : ""}`, perNight: "por noche de media",
     breakfast: "Desayuno incluido",
-    freeUntil: (d) => `Cancelación gratuita hasta el ${d}`,
-    freeDays: (n) => `Cancelación gratuita hasta ${n} día${n > 1 ? "s" : ""} antes de la llegada`,
-    notFree: "Cancelación no gratuita para estas fechas",
     onlyLeft: (n) => `Solo quedan ${n}`, soldOut: "Completo en estas fechas",
     closed: "No disponible en estas fechas", howMany: "Número de tiendas",
     reserve: "Reservar", total: "Total", tents: (n) => `${n} tienda${n > 1 ? "s" : ""}`,
@@ -167,9 +157,6 @@ const COPY: Record<Language, {
     pickDates: "Scegliete le date per vedere il prezzo", pickDatesShort: "Prezzo in base alle date",
     priceFor: (n) => `Prezzo per ${n} nott${n > 1 ? "i" : "e"}`, perNight: "a notte in media",
     breakfast: "Colazione inclusa",
-    freeUntil: (d) => `Cancellazione gratuita fino al ${d}`,
-    freeDays: (n) => `Cancellazione gratuita fino a ${n} giorn${n > 1 ? "i" : "o"} prima dell'arrivo`,
-    notFree: "Cancellazione non gratuita per queste date",
     onlyLeft: (n) => `Ne ${n > 1 ? "restano" : "resta"} solo ${n}`, soldOut: "Completo in queste date",
     closed: "Non disponibile in queste date", howMany: "Numero di tende",
     reserve: "Prenota", total: "Totale", tents: (n) => `${n} tend${n > 1 ? "e" : "a"}`,
@@ -450,8 +437,6 @@ export function TentsBooking({ suites }: { suites: TentSuite[] }) {
             const soldOut = hasDates && row !== undefined && row.left <= 0;
             const breakfast = features.some((f) => /petit|breakfast|desayuno|colazione/i.test(f));
             const needed = Math.ceil(stay.adults / Math.max(1, suite.maxGuests));
-            const deadline = hasDates ? freeCancellationUntil(stay.checkIn, suite.freeCancellationDays) : "";
-            const freeStillPossible = hasDates && deadline >= today;
             const maxPick = Math.min(left ?? suite.units, row?.units ?? suite.units);
 
             return (
@@ -527,7 +512,7 @@ export function TentsBooking({ suites }: { suites: TentSuite[] }) {
                       {breakfast && (
                         <p className="text-xs text-green-700 flex items-center gap-1.5"><Check className="w-3.5 h-3.5" />{c.breakfast}</p>
                       )}
-                      <p className="text-xs text-muted-foreground">{c.freeDays(suite.freeCancellationDays)}</p>
+                      <p className="text-xs text-muted-foreground">{depositShortLabel(language)}</p>
                     </>
                   ) : loading && !row ? (
                     <p className="text-sm text-muted-foreground">{c.loading}</p>
@@ -552,9 +537,9 @@ export function TentsBooking({ suites }: { suites: TentSuite[] }) {
                       {breakfast && (
                         <p className="text-xs text-green-700 flex items-center gap-1.5"><Check className="w-3.5 h-3.5" />{c.breakfast}</p>
                       )}
-                      <p className={`text-xs flex items-start gap-1.5 ${freeStillPossible ? "text-green-700" : "text-muted-foreground"}`}>
-                        <Check className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                        {freeStillPossible ? c.freeUntil(dateLabel(deadline)) : c.notFree}
+                      <p className="text-xs text-muted-foreground flex items-start gap-1.5">
+                        <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                        {depositShortLabel(language)}
                       </p>
                       <label className="block mt-1">
                         <span className="luxury-label text-[11px] text-amber block mb-1.5">{c.howMany}</span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { depositNonRefundableNote } from "@/lib/payment-policy";
 import { useEffect, useRef, useState } from "react";
 import { Banknote, Check, Copy, FileCheck2, Loader2, Upload } from "lucide-react";
 import type { Language } from "@/lib/i18n/context";
@@ -152,7 +153,8 @@ function CopyRow({ label, value, copiedLabel, mono = true }: { label: string; va
  * Shown while the camp waits for the guest's advance: amount (50 %), transfer reference,
  * bank details, and the proof upload. Once sent, it tells the guest the payment is being checked.
  */
-export function DepositSection({ token, language, status, depositAmount, depositProofAt, currency, onSent }: {
+export function DepositSection({ token, language, status, depositAmount, depositProofAt, currency, nonRefundable, onSent }: {
+  nonRefundable: boolean;
   token: string;
   language: Language;
   /** "awaiting_payment" or "payment_review". */
@@ -219,6 +221,7 @@ export function DepositSection({ token, language, status, depositAmount, deposit
               ? c.reviewBody(new Date(depositProofAt).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" }))
               : c.intro}
           </p>
+          {nonRefundable && <p className="text-sm font-medium text-amber mt-2">{depositNonRefundableNote(language)}</p>}
         </div>
       </div>
 

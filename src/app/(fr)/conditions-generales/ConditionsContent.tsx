@@ -6,7 +6,7 @@ import { companyFacts } from "@/lib/company";
 
 /**
  * Terms and conditions. Only rules the business already applies are stated here
- * (payment on site, cancellation from the guest's private link, confirmation by
+ * (50 % non-refundable advance, cancellation from the guest's private link, confirmation by
  * the team, quote conditions). No fee schedule, deadline or arrival time is
  * invented: where those are not fixed, the terms point to the confirmation or
  * the quote instead.
@@ -55,7 +55,8 @@ const COPY: Record<Language, LegalCopy> = {
       {
         title: "Paiement",
         paragraphs: [
-          "Aucun paiement n'est demandé en ligne lors de la réservation : le règlement s'effectue sur place, comme indiqué sur votre fiche de réservation. Pour les groupes, les événements et les devis, les modalités de paiement figurent dans le devis accepté.",
+          "La réservation est confirmée après le versement d'un acompte de 50 % du montant total, par virement bancaire. Les coordonnées bancaires et le lien pour envoyer le justificatif vous sont transmis par email une fois votre demande acceptée. Aucune carte bancaire n'est demandée sur le site.",
+          "L'acompte n'est pas remboursable si vous annulez, quelle que soit la date de l'annulation. Le solde se règle sur place. Pour les groupes, les événements et les devis, les modalités de paiement figurent dans le devis accepté.",
         ],
       },
       {
@@ -120,7 +121,7 @@ const COPY: Record<Language, LegalCopy> = {
         paragraphs: ["Nous pouvons mettre à jour ces conditions ; la version applicable à votre réservation est celle en vigueur le jour où vous la faites."],
       },
     ],
-    updated: "Dernière mise à jour : octobre 2026.",
+    updated: "Dernière mise à jour : novembre 2026.",
   },
   en: {
     title: "Terms & Conditions",
@@ -165,7 +166,8 @@ const COPY: Record<Language, LegalCopy> = {
       {
         title: "Payment",
         paragraphs: [
-          "No online payment is requested when you book: payment is made on site, as stated on your reservation voucher. For groups, events and quotes, the payment terms are set out in the accepted quote.",
+          "A booking is confirmed once an advance of 50% of the total is paid by bank transfer. The bank details and the link to upload the proof of transfer are emailed to you once your request is accepted. No bank card is requested on the website.",
+          "The advance is not refundable if you cancel, whatever the date of the cancellation. The balance is paid on site. For groups, events and quotes, the payment terms are set out in the accepted quote.",
         ],
       },
       {
@@ -230,7 +232,7 @@ const COPY: Record<Language, LegalCopy> = {
         paragraphs: ["We may update these terms; the version that applies to your reservation is the one in force on the day you make it."],
       },
     ],
-    updated: "Last updated: October 2026.",
+    updated: "Last updated: November 2026.",
   },
   es: {
     title: "Términos y condiciones",
@@ -275,7 +277,8 @@ const COPY: Record<Language, LegalCopy> = {
       {
         title: "Pago",
         paragraphs: [
-          "No se solicita ningún pago en línea al reservar: el pago se realiza en el lugar, como se indica en su ficha de reserva. Para grupos, eventos y presupuestos, las condiciones de pago figuran en el presupuesto aceptado.",
+          "La reserva se confirma tras el pago de un anticipo del 50 % del importe total por transferencia bancaria. Los datos bancarios y el enlace para enviar el justificante se le envían por correo electrónico una vez aceptada su solicitud. En el sitio web no se solicita ninguna tarjeta bancaria.",
+          "El anticipo no es reembolsable si usted cancela, sea cual sea la fecha de la cancelación. El resto se paga en el lugar. Para grupos, eventos y presupuestos, las condiciones de pago figuran en el presupuesto aceptado.",
         ],
       },
       {
@@ -340,7 +343,7 @@ const COPY: Record<Language, LegalCopy> = {
         paragraphs: ["Podemos actualizar estas condiciones; la versión aplicable a su reserva es la vigente el día en que la realiza."],
       },
     ],
-    updated: "Última actualización: octubre de 2026.",
+    updated: "Última actualización: noviembre de 2026.",
   },
   it: {
     title: "Termini e condizioni",
@@ -385,7 +388,8 @@ const COPY: Record<Language, LegalCopy> = {
       {
         title: "Pagamento",
         paragraphs: [
-          "Al momento della prenotazione non viene richiesto alcun pagamento online: il pagamento avviene in loco, come indicato nella vostra scheda di prenotazione. Per gruppi, eventi e preventivi, le modalità di pagamento sono indicate nel preventivo accettato.",
+          "La prenotazione è confermata dopo il versamento di un acconto del 50% dell'importo totale tramite bonifico bancario. Le coordinate bancarie e il link per inviare la ricevuta vi vengono inviati via email una volta accettata la richiesta. Sul sito non viene richiesta alcuna carta di pagamento.",
+          "L'acconto non è rimborsabile in caso di annullamento da parte vostra, qualunque sia la data dell'annullamento. Il saldo si paga in loco. Per gruppi, eventi e preventivi, le modalità di pagamento sono indicate nel preventivo accettato.",
         ],
       },
       {
@@ -450,7 +454,7 @@ const COPY: Record<Language, LegalCopy> = {
         paragraphs: ["Possiamo aggiornare queste condizioni; la versione applicabile alla vostra prenotazione è quella in vigore il giorno in cui la effettuate."],
       },
     ],
-    updated: "Ultimo aggiornamento: ottobre 2026.",
+    updated: "Ultimo aggiornamento: novembre 2026.",
   },
 };
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { depositRequestNote } from "@/lib/payment-policy";
 import { formatMoney, sumMoney } from "@/lib/money";
 
 import { peopleTotal } from "@/lib/devis-pricing";
@@ -461,10 +462,10 @@ const TRANSPORT_COPY = {
 const QTY_LABEL = { fr: "Nombre de tentes", en: "Number of tents", es: "Número de tiendas", it: "Numero di tende" } as const;
 
 const ASSIST_COPY = {
-  fr: { total: "Total estimé", noPayment: "Aucun paiement maintenant : vous envoyez une demande et notre équipe vous confirme la disponibilité.", whatsapp: "Vous préférez WhatsApp ? Envoyez cette demande en un clic", waIntro: "Bonjour, je souhaite réserver chez Arabian Desert Home :", adults: "adulte(s)", children: "enfant(s)" },
-  en: { total: "Estimated total", noPayment: "No payment now: you send a request and our team confirms availability.", whatsapp: "Prefer WhatsApp? Send this request in one tap", waIntro: "Hello, I would like to book at Arabian Desert Home:", adults: "adult(s)", children: "child(ren)" },
-  es: { total: "Total estimado", noPayment: "Sin pago ahora: envía una solicitud y nuestro equipo confirma la disponibilidad.", whatsapp: "¿Prefiere WhatsApp? Envíe esta solicitud con un toque", waIntro: "Hola, me gustaría reservar en Arabian Desert Home:", adults: "adulto(s)", children: "niño(s)" },
-  it: { total: "Totale stimato", noPayment: "Nessun pagamento ora: inviate una richiesta e il nostro team conferma la disponibilità.", whatsapp: "Preferite WhatsApp? Inviate questa richiesta con un tocco", waIntro: "Buongiorno, vorrei prenotare presso Arabian Desert Home:", adults: "adulto/i", children: "bambino/i" },
+  fr: { total: "Total estimé", whatsapp: "Vous préférez WhatsApp ? Envoyez cette demande en un clic", waIntro: "Bonjour, je souhaite réserver chez Arabian Desert Home :", adults: "adulte(s)", children: "enfant(s)" },
+  en: { total: "Estimated total", whatsapp: "Prefer WhatsApp? Send this request in one tap", waIntro: "Hello, I would like to book at Arabian Desert Home:", adults: "adult(s)", children: "child(ren)" },
+  es: { total: "Total estimado", whatsapp: "¿Prefiere WhatsApp? Envíe esta solicitud con un toque", waIntro: "Hola, me gustaría reservar en Arabian Desert Home:", adults: "adulto(s)", children: "niño(s)" },
+  it: { total: "Totale stimato", whatsapp: "Preferite WhatsApp? Inviate questa richiesta con un tocco", waIntro: "Buongiorno, vorrei prenotare presso Arabian Desert Home:", adults: "adulto/i", children: "bambino/i" },
 } as const;
 
 export function ReservationContent() {
@@ -868,7 +869,7 @@ export function ReservationContent() {
           <span className="mono-number text-amber text-base">{formatMoney(grandTotal)} {grandCurrency}</span>
         </p>
       )}
-      <p className="text-xs text-muted-foreground body-editorial">{assistCopy.noPayment}</p>
+      <p className="text-xs text-muted-foreground body-editorial">{depositRequestNote(language)}</p>
       <a
         href={`https://wa.me/${BOOKING_WHATSAPP}?text=${encodeURIComponent(whatsappText)}`}
         target="_blank"

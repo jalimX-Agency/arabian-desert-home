@@ -412,7 +412,7 @@ export const es: Record<string, unknown> = {
     errorTitle: "Se ha producido un error",
     errorDesc: "Por favor, inténtalo de nuevo.",
     thankYouTitle: "¡Gracias!",
-    thankYouDesc: "Tu solicitud ha sido recibida. Nuestro equipo te contactará en 24h para confirmar los detalles.",
+    thankYouDesc: "Tu solicitud ha sido recibida. Te respondemos en 24h; la reserva se confirma tras el pago de un anticipo del 50 %, no reembolsable.",
     summary: "Resumen",
     summaryTotal: "Total estimado",
     newReservation: "Nueva reserva",

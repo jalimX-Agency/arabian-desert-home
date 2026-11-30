@@ -412,7 +412,7 @@ export const it: Record<string, unknown> = {
     errorTitle: "Si è verificato un errore",
     errorDesc: "Per favore riprova.",
     thankYouTitle: "Grazie!",
-    thankYouDesc: "La tua richiesta è stata ricevuta. Il nostro team ti contatterà entro 24h per confermare i dettagli.",
+    thankYouDesc: "La tua richiesta è stata ricevuta. Ti rispondiamo entro 24h; la prenotazione è confermata dopo l'acconto del 50%, non rimborsabile.",
     summary: "Riepilogo",
     summaryTotal: "Totale stimato",
     newReservation: "Nuova prenotazione",
