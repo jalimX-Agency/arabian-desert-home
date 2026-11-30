@@ -77,7 +77,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       try {
         const first = items[0];
         const currency = first.currency;
-        const reservation = await db.reservation.findUnique({ where: { id }, select: { lang: true } });
+        const reservation = await db.reservation.findUnique({ where: { id }, select: { lang: true, channel: true } });
+        // Booking platforms tell their guests themselves; ours would reach a relay address.
+        if (["booking.com", "expedia", "trip.com"].includes(reservation?.channel ?? "")) return;
         await sendReservationCancelledByAdminEmail(first.email, first.firstName, items, currency, parseReservationLang(reservation?.lang));
       } catch (err) {
         console.error("Failed to send reservation-cancelled email:", err);

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
-import { BOOKING_CHANNEL, getCommissionRate } from "@/lib/booking-payouts";
 import { db } from "@/lib/db";
 import { uploadToR2 } from "@/lib/r2";
 import { parseMoney, roundMoney, sumMoney } from "@/lib/money";
@@ -25,7 +24,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     select: {
       totalAmount: true, currency: true, discount: true, discountNote: true,
       depositAmount: true, depositProofUrl: true, depositProofAt: true,
-      channel: true, commission: true, payoutReceivedAt: true,
+      channel: true, commission: true,
       items: { select: { status: true } },
       payments: { orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }] },
     },
@@ -48,8 +47,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     status: reservation.items.find((b) => b.status !== "cancelled")?.status ?? "cancelled",
     channel: reservation.channel,
     commission: reservation.commission,
-    commissionRate: reservation.channel === BOOKING_CHANNEL ? await getCommissionRate() : null,
-    payoutReceivedAt: reservation.payoutReceivedAt,
     legacy: false,
   });
 }

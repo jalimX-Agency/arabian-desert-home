@@ -47,8 +47,6 @@ interface PaymentsData {
   /** Booking.com Payments. */
   channel?: string;
   commission?: number | null;
-  commissionRate?: number | null;
-  payoutReceivedAt?: string | null;
   legacy: boolean;
 }
 
@@ -158,8 +156,7 @@ export function PaymentsSection({ reservationId, hasReservation, onChanged }: { 
               total={data.total ?? 0}
               balance={data.balance ?? 0}
               commission={data.commission ?? null}
-              rate={data.commissionRate ?? null}
-              receivedAt={data.payoutReceivedAt?.slice(0, 10) ?? null}
+              paidViaBooking={data.payments.some((p) => p.method === "booking_com")}
               onChanged={() => { void load(); onChanged?.(); }}
             />
           )}
