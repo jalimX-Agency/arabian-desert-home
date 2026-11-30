@@ -1,3 +1,4 @@
+import { depositIsNonRefundable } from "@/lib/payment-policy";
 import { NextRequest, NextResponse, after } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
@@ -53,7 +54,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   } else if (status === AWAITING_PAYMENT && items.length > 0) {
     after(async () => {
       try {
-        const reservation = await db.reservation.findUnique({ where: { id }, select: { accessToken: true, lang: true, totalAmount: true, currency: true, email: true, firstName: true } });
+        const reservation = await db.reservation.findUnique({ where: { id }, select: { createdAt: true, accessToken: true, lang: true, totalAmount: true, currency: true, email: true, firstName: true } });
         if (!reservation) return;
         await sendDepositRequestEmail({
           to: reservation.email,
@@ -65,6 +66,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           total: reservation.totalAmount,
           deposit,
           manageUrl: reservationManageUrl(reservation.accessToken),
+          nonRefundable: depositIsNonRefundable(reservation.createdAt, items),
         });
       } catch (err) {
         console.error("Failed to send deposit-request email:", err);

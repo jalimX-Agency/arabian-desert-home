@@ -1,3 +1,4 @@
+import { depositRequestNote, depositNonRefundableNote } from "@/lib/payment-policy";
 import { calendarDay } from "@/lib/calendar-day";
 import { Resend } from "resend";
 import { db } from "@/lib/db";
@@ -485,7 +486,8 @@ export async function sendReservationConfirmation(
         </div>
         <div style="padding:40px 32px">
           <h1 style="font-size:24px;font-weight:400;margin:0 0 8px">${t.hello(firstName)}</h1>
-          <p style="color:#555;line-height:1.7;margin:0 0 32px">${t.received.intro}</p>
+          <p style="color:#555;line-height:1.7;margin:0 0 16px">${t.received.intro}</p>
+          <p style="color:#555;line-height:1.7;margin:0 0 32px">${depositRequestNote(lang)}</p>
           <div style="background:#faf8f5;border:1px solid #e8dfc8;border-radius:8px;padding:24px;margin:0 0 24px">
             <p style="color:#c8922a;letter-spacing:3px;font-size:10px;text-transform:uppercase;margin:0 0 16px">${t.received.title}</p>
             ${items.map((item, i) => buildItemBlock(item, i, lang)).join("")}
@@ -1301,6 +1303,7 @@ export interface DepositRequestEmail {
   total: number;
   deposit: number;
   manageUrl: string;
+  nonRefundable: boolean;
 }
 
 /** Tells the guest their request is accepted and asks for the 50 % advance, with the link to their page (bank details + proof upload). */
@@ -1332,6 +1335,7 @@ export async function sendDepositRequestEmail(o: DepositRequestEmail) {
           <ol style="color:#555;line-height:1.7;margin:0 0 28px;padding-left:20px">
             ${t.steps.map((s) => `<li style="margin:0 0 6px">${s}</li>`).join("")}
           </ol>
+          ${o.nonRefundable ? `<p style="color:#1a1a1a;line-height:1.7;margin:0 0 24px;font-weight:600">${depositNonRefundableNote(o.lang)}</p>` : ""}
           <p style="text-align:center;margin:0 0 12px">
             <a href="${o.manageUrl}" style="display:inline-block;background:#c8922a;color:#fff;text-decoration:none;padding:13px 30px;border-radius:6px;font-size:14px;font-weight:600">${t.button}</a>
           </p>

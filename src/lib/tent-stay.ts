@@ -48,11 +48,6 @@ export function nightsBetweenISO(checkIn: string, checkOut: string): number {
   return Math.max(0, Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / DAY_MS));
 }
 
-/** The last day a stay can be cancelled for free: `days` days before arrival. */
-export function freeCancellationUntil(checkIn: string, days: number): string {
-  return addDaysISO(checkIn, -Math.max(0, days));
-}
-
 /** Reads a stay out of the URL's query string; unknown or invalid values fall back to defaults. */
 export function readStayFromQuery(query: URLSearchParams): StayDraft {
   const checkIn = parseISODay(query.get("checkin")) ? query.get("checkin")! : "";

@@ -50,10 +50,10 @@ const smoothEase = [0.25, 0.46, 0.45, 0.94] as const;
 const HERO_IMAGE = "https://pub-1d9eaf01e84e452a968f82e2aed10777.r2.dev/suites/about.webp";
 
 const HERO_COPY = {
-  fr: { label: "Hébergements", title: "Nos tentes", accent: "au cœur du désert", text: "Dormez sous une tente de luxe à Agafay. Choisissez vos dates : prix, disponibilités et conditions d'annulation s'affichent pour votre séjour." },
-  en: { label: "Accommodation", title: "Our tents", accent: "in the heart of the desert", text: "Sleep in a luxury tent in Agafay. Pick your dates: prices, availability and cancellation terms are shown for your stay." },
-  es: { label: "Alojamiento", title: "Nuestras tiendas", accent: "en el corazón del desierto", text: "Duerma en una tienda de lujo en Agafay. Elija sus fechas: precios, disponibilidad y condiciones de cancelación para su estancia." },
-  it: { label: "Alloggi", title: "Le nostre tende", accent: "nel cuore del deserto", text: "Dormite in una tenda di lusso ad Agafay. Scegliete le date: prezzi, disponibilità e condizioni di cancellazione per il vostro soggiorno." },
+  fr: { label: "Hébergements", title: "Nos tentes", accent: "au cœur du désert", text: "Dormez sous une tente de luxe à Agafay. Choisissez vos dates : prix, disponibilités et conditions de paiement s'affichent pour votre séjour." },
+  en: { label: "Accommodation", title: "Our tents", accent: "in the heart of the desert", text: "Sleep in a luxury tent in Agafay. Pick your dates: prices, availability and payment terms are shown for your stay." },
+  es: { label: "Alojamiento", title: "Nuestras tiendas", accent: "en el corazón del desierto", text: "Duerma en una tienda de lujo en Agafay. Elija sus fechas: precios, disponibilidad y condiciones de pago para su estancia." },
+  it: { label: "Alloggi", title: "Le nostre tende", accent: "nel cuore del deserto", text: "Dormite in una tenda di lusso ad Agafay. Scegliete le date: prezzi, disponibilità e condizioni di pagamento per il vostro soggiorno." },
 } as const;
 
 export function LesTentesContent({ suites }: { suites: TentSuite[] }) {

@@ -412,7 +412,7 @@ export const en: Record<string, unknown> = {
     errorTitle: "Something went wrong",
     errorDesc: "Please try again.",
     thankYouTitle: "Thank you!",
-    thankYouDesc: "Your request has been received. Our team will contact you within 24h to confirm the details.",
+    thankYouDesc: "Your request has been received. Our team replies within 24h; the booking is confirmed once the 50% non-refundable advance is paid.",
     summary: "Summary",
     summaryTotal: "Estimated total",
     newReservation: "New reservation",
