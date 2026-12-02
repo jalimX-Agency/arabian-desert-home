@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 
-export const revalidate = 3600;
+export const revalidate = 604800;
 import { Navigation } from "@/components/arabian/Navigation";
 import { Footer } from "@/components/arabian/Footer";
 import { LesTentesContent } from "./LesTentesContent";

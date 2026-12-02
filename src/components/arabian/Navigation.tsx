@@ -102,6 +102,8 @@ export function Navigation() {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const { language, setLanguage, t } = useLanguage();
+  // The night of 31 Dec is only sold on its own page: its form is the one to open there.
+  const bookHref = pathname && stripLocalePrefix(pathname) === "/reveillon-31-decembre" ? "#reserver" : withLocale(language, "/reservez-votre-sejour");
 
   const switchLanguage = useCallback(
     (target: Language) => {
@@ -322,7 +324,7 @@ export function Navigation() {
             </DropdownMenu>
 
             {/* Book Now — Amber Gradient Pill */}
-            <Link href={withLocale(language, "/reservez-votre-sejour")} className="hidden md:block">
+            <Link href={bookHref} className="hidden md:block">
               <span className="btn-primary inline-flex items-center h-12 !py-0 cursor-pointer hover:no-underline">
                 {t("nav.bookNow")}
               </span>
@@ -464,7 +466,7 @@ export function Navigation() {
                 <div className="divider-accent mb-2" />
 
                 {/* Book Now Button */}
-                <Link href={withLocale(language, "/reservez-votre-sejour")} onClick={closeMobile}>
+                <Link href={bookHref} onClick={closeMobile}>
                   <span className="btn-primary block text-center cursor-pointer w-full py-4">
                     {t("nav.bookYourStay")}
                   </span>

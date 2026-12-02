@@ -5,7 +5,7 @@ import { getReveillonOffer } from "@/lib/reveillon-offer";
 import { reveillonJsonLd, reveillonMetadata } from "@/lib/seo/reveillon-seo";
 
 // Seats and tents left are refreshed in the browser; the cached page only seeds them.
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 export const metadata = reveillonMetadata("es");
 

@@ -6,7 +6,7 @@ import { ActiviteDetailContent } from "@/app/(fr)/les-activites/[slug]/ActiviteD
 import { enAlternates } from "@/lib/seo/hreflang";
 import { padDescription } from "@/lib/seo/description";
 
-export const revalidate = 3600;
+export const revalidate = 604800;
 
 export async function generateStaticParams() {
   const activities = await db.activity.findMany({ where: { published: true }, select: { slug: true } });

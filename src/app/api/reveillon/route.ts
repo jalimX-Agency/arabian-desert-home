@@ -15,7 +15,8 @@ export const dynamic = "force-dynamic";
 
 /** Live availability for the page: soirée seats left, tents left and their price that night. */
 export async function GET() {
-  return NextResponse.json(await getReveillonOffer());
+  // A minute at the edge: every ad visit asks for this, and booking re-checks the live figures.
+  return NextResponse.json(await getReveillonOffer(), { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" } });
 }
 
 interface Body {

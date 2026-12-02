@@ -62,6 +62,10 @@ const nextConfig: NextConfig = {
     "/api/devis/**": ["./node_modules/@sparticuz/chromium/bin/**"],
   },
   images: {
+    formats: ["image/webp"],
+    deviceSizes: [640, 828, 1200, 1920],
+    imageSizes: [96, 256, 384],
+    minimumCacheTTL: 2_678_400,
     remotePatterns: [
       {
         protocol: "https",

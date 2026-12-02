@@ -7,6 +7,7 @@ import { Check, Plus, Sparkles, Tent, CalendarDays, MapPin } from "lucide-react"
 import { WhatsAppIcon } from "@/components/arabian/WhatsAppIcon";
 import { pickLocalized, type Language } from "@/lib/i18n/context";
 import { LANG_LOCALE } from "@/lib/reservation-lang";
+import { LanguageSuggest } from "./LanguageSuggest";
 import { formatMoney } from "@/lib/money";
 import { eurToMad, type ReveillonOffer, type ReveillonTent } from "@/lib/reveillon";
 import { REVEILLON_COPY } from "./reveillon-copy";
@@ -65,6 +66,7 @@ export function ReveillonContent({ lang, initialOffer }: { lang: Language; initi
 
   return (
     <div className="bg-[#070b1a] text-white overflow-x-clip">
+      <LanguageSuggest lang={lang} />
       {/* ── Hero ───────────────────────────────────────── */}
       <section className="relative min-h-[100svh] flex flex-col justify-end overflow-hidden">
         <Image src={IMG.hero} alt={c.title} fill priority sizes="100vw" className="object-cover object-bottom" />
