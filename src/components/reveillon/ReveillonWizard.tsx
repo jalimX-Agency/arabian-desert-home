@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import { Check, ChevronLeft, ChevronRight, Loader2, Minus, Plus, Sparkles, Tent, Car, Footprints } from "lucide-react";
 import { WhatsAppIcon } from "@/components/arabian/WhatsAppIcon";
 import { pickLocalized, type Language } from "@/lib/i18n/context";
@@ -37,7 +36,7 @@ function Stepper({ label, hint, value, min = 0, max, onChange }: { label: string
 function Money({ eur, locale, size = "md" }: { eur: number; locale: string; size?: "md" | "lg" }) {
   return (
     <span className="inline-flex flex-col items-end">
-      <span className={`font-mono tabular-nums text-[#f0cf8a] ${size === "lg" ? "text-3xl" : "text-base"}`}>{formatMoney(eur, locale)} €</span>
+      <span className={`font-mono tabular-nums whitespace-nowrap text-[#f0cf8a] ${size === "lg" ? "text-3xl" : "text-base"}`}>{formatMoney(eur, locale)} €</span>
       <span className="text-[11px] text-white/45">≈ {formatMoney(eurToMad(eur), locale)} MAD</span>
     </span>
   );
@@ -56,8 +55,7 @@ export function ReveillonWizard({ lang, offer, onOfferChange, initialFormula, in
   const u = REVEILLON_UI[lang];
   const locale = LANG_LOCALE[lang];
   const [step, setStep] = useState(0);
-  const [dir, setDir] = useState(1);
-  const [formula, setFormula] = useState<Formula | null>(initialFormula ?? null);
+  const [formula, setFormula] = useState<Formula | null>(initialFormula ?? (offer.soiree.seatsLeft > 0 ? "soiree" : null));
   const [counts, setCounts] = useState<Record<string, number>>(initialTentId ? { [initialTentId]: 1 } : {});
   const [tents, setTents] = useState<TentGuests[]>([]);
   const [soiree, setSoiree] = useState({ adults: 2, children: 0 });
@@ -117,9 +115,8 @@ export function ReveillonWizard({ lang, offer, onOfferChange, initialFormula, in
       if (step === 0 && formula === "night") syncTents();
     }
     setError("");
-    setDir(to > step ? 1 : -1);
     setStep(to);
-    document.getElementById("reserver")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("reserver-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   async function submit() {
@@ -143,7 +140,7 @@ export function ReveillonWizard({ lang, offer, onOfferChange, initialFormula, in
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(c.errors[data.code] ?? c.errors.generic);
-        fetch("/api/reveillon", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((o) => o && onOfferChange(o)).catch(() => {});
+        fetch(`/api/reveillon?t=${Date.now()}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((o) => o && onOfferChange(o)).catch(() => {});
         return;
       }
       setDone(data.manageUrl ?? "");
@@ -169,7 +166,7 @@ export function ReveillonWizard({ lang, offer, onOfferChange, initialFormula, in
   }
 
   return (
-    <div className="rounded-3xl border border-white/10 bg-[#0e1430]/80 backdrop-blur p-5 sm:p-8">
+    <div id="reserver-form" className="scroll-mt-28 rounded-3xl border border-white/10 bg-[#0e1430]/80 backdrop-blur p-5 sm:p-8">
       {/* Progress */}
       <div className="mb-8">
         <div className="flex items-center justify-between mb-3">
@@ -185,15 +182,7 @@ export function ReveillonWizard({ lang, offer, onOfferChange, initialFormula, in
       </div>
 
       <div className="relative overflow-hidden">
-        <AnimatePresence mode="wait" custom={dir} initial={false}>
-          <motion.div
-            key={step}
-            custom={dir}
-            initial={{ opacity: 0, x: dir * 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: dir * -40 }}
-            transition={{ duration: 0.25, ease: "easeOut" }}
-          >
+          <div key={step}>
             {step === 0 && (
               <div className="space-y-4">
                 <h3 className="heading-display text-xl sm:text-2xl text-white mb-2">{u.formulaTitle}</h3>
@@ -360,8 +349,7 @@ export function ReveillonWizard({ lang, offer, onOfferChange, initialFormula, in
                 </label>
               </div>
             )}
-          </motion.div>
-        </AnimatePresence>
+          </div>
       </div>
 
       {error && <p role="alert" className="mt-5 text-sm text-red-300">{error}</p>}

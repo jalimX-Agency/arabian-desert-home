@@ -30,7 +30,7 @@ export const metadata = {
 };
 
 // Admin and the publishing API revalidate on change; this is only a safety net.
-export const revalidate = 3600;
+export const revalidate = 604800;
 
 export default async function SpanishBlogPage() {
   const posts = await db.blogPost.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, title: true, slug: true, excerpt: true, image: true, category: true, author: true, createdAt: true, titleEn: true, excerptEn: true, titleEs: true, excerptEs: true, titleIt: true, excerptIt: true } });

@@ -4,7 +4,7 @@ import { Footer } from "@/components/arabian/Footer";
 import { ArrowRight } from "lucide-react";
 import { itAlternates } from "@/lib/seo/hreflang";
 
-export const revalidate = 86400;
+export const revalidate = 604800;
 
 const OG_IMAGE = "https://pub-1d9eaf01e84e452a968f82e2aed10777.r2.dev/gallery/hero.png";
 const BASE = "https://www.arabiandeserthome.ma";

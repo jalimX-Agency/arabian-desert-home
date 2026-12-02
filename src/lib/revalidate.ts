@@ -5,7 +5,7 @@ const LOCALE_PREFIXES = ["", "/en", "/es", "/it"];
 /** Revalidates a site-relative path (e.g. "/les-activites/foo") across all 4 locale route groups. */
 export function revalidateLocalized(path: string): void {
   for (const prefix of LOCALE_PREFIXES) {
-    revalidatePath(`${prefix}${path}`);
+    revalidatePath(path === "/" ? prefix || "/" : `${prefix}${path}`);
   }
 }
 

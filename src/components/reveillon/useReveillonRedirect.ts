@@ -18,7 +18,7 @@ export function useReveillonRedirect(lang: string, stay: { checkIn?: Day; checkO
   useEffect(() => {
     if (stayTouchesReveillon(checkIn, checkOut) || days.split(",").some((d) => dayIsReveillon(d))) {
       // A full navigation: pages that keep their dates in the URL would otherwise cancel a soft one.
-      window.location.assign(reveillonHref(lang));
+      window.location.assign(`${reveillonHref(lang)}#reserver`);
     }
   }, [lang, checkIn, checkOut, days]);
 }

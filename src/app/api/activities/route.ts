@@ -9,5 +9,6 @@ export async function GET(req: NextRequest) {
     orderBy: { order: "asc" },
     include: { seasonalPrices: true, closures: { select: { startDate: true, endDate: true } } },
   });
-  return Response.json(data);
+  // The admin list (?all=1) stays live.
+  return Response.json(data, all ? undefined : { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" } });
 }

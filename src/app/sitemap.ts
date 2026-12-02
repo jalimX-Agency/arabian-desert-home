@@ -1,6 +1,9 @@
 import { db } from "@/lib/db";
 import { MetadataRoute } from "next";
 
+// Was frozen at build time: new blog posts only appeared after the next deploy.
+export const revalidate = 86400;
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = "https://www.arabiandeserthome.ma";
 

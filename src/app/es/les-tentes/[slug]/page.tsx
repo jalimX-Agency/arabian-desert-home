@@ -6,7 +6,7 @@ import { TenteDetailContent } from "@/app/(fr)/les-tentes/[slug]/TenteDetailCont
 import { esAlternates } from "@/lib/seo/hreflang";
 import { padDescription } from "@/lib/seo/description";
 
-export const revalidate = 3600;
+export const revalidate = 604800;
 
 export async function generateStaticParams() {
   const suites = await db.suite.findMany({ select: { slug: true } });
