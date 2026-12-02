@@ -1,4 +1,5 @@
 ﻿import type { Metadata } from "next";
+import { translateGuardScript } from "@/lib/translate-guard";
 import { Cinzel, Josefin_Sans, IBM_Plex_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { AdminSessionProvider } from "@/components/admin/SessionProvider";
@@ -114,6 +115,7 @@ export default function RootLayout({
   return (
     <html lang="fr" suppressHydrationWarning>
       <head>
+        <script id="translate-guard" dangerouslySetInnerHTML={{ __html: translateGuardScript() }} />
         <script id="ga-early" dangerouslySetInnerHTML={{ __html: earlyTagScript() }} />
         <script
           id="lang-correction"

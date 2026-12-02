@@ -36,8 +36,8 @@ function Stepper({ label, hint, value, min = 0, max, onChange }: { label: string
 function Money({ eur, locale, size = "md" }: { eur: number; locale: string; size?: "md" | "lg" }) {
   return (
     <span className="inline-flex flex-col items-end">
-      <span className={`font-mono tabular-nums whitespace-nowrap text-[#f0cf8a] ${size === "lg" ? "text-3xl" : "text-base"}`}>{formatMoney(eur, locale)} €</span>
-      <span className="text-[11px] text-white/45">≈ {formatMoney(eurToMad(eur), locale)} MAD</span>
+      <span className={`font-mono tabular-nums whitespace-nowrap text-[#f0cf8a] ${size === "lg" ? "text-3xl" : "text-base"}`}>{`${formatMoney(eur, locale)} €`}</span>
+      <span className="text-[11px] text-white/45">{`≈ ${formatMoney(eurToMad(eur), locale)} MAD`}</span>
     </span>
   );
 }
@@ -339,7 +339,7 @@ export function ReveillonWizard({ lang, offer, onOfferChange, initialFormula, in
                 <div className="flex items-end justify-between gap-4">
                   <div>
                     <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-white/50">{c.total}</p>
-                    <p className="text-sm text-white/60 mt-1">{c.deposit} : <span className="font-mono text-white">{formatMoney(Math.round(total * 50) / 100, locale)} €</span></p>
+                    <p className="text-sm text-white/60 mt-1">{c.deposit} : <span className="font-mono text-white">{`${formatMoney(Math.round(total * 50) / 100, locale)} €`}</span></p>
                   </div>
                   <Money eur={total} locale={locale} size="lg" />
                 </div>
@@ -365,12 +365,12 @@ export function ReveillonWizard({ lang, offer, onOfferChange, initialFormula, in
           </a>
         )}
         {step < 4 ? (
-          <button type="button" onClick={() => go(step + 1)} style={{ backgroundColor: GOLD }} className="inline-flex items-center gap-1.5 rounded-full px-7 py-3 text-sm font-semibold text-[#0b0f1f] hover:brightness-110 cursor-pointer min-h-[44px]">
-            {u.next}<ChevronRight className="w-4 h-4" />
+          <button key="next" type="button" onClick={() => go(step + 1)} style={{ backgroundColor: GOLD }} className="inline-flex items-center gap-1.5 rounded-full px-7 py-3 text-sm font-semibold text-[#0b0f1f] hover:brightness-110 cursor-pointer min-h-[44px]">
+            <span>{u.next}</span><ChevronRight className="w-4 h-4" />
           </button>
         ) : (
-          <button type="button" onClick={submit} disabled={sending} style={{ backgroundColor: GOLD }} className="inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-[#0b0f1f] hover:brightness-110 disabled:opacity-50 cursor-pointer min-h-[44px]">
-            {sending && <Loader2 className="w-4 h-4 animate-spin" />}{sending ? c.sending : c.submit}
+          <button key="submit" type="button" onClick={submit} disabled={sending} style={{ backgroundColor: GOLD }} className="inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-[#0b0f1f] hover:brightness-110 disabled:opacity-50 cursor-pointer min-h-[44px]">
+            {sending && <Loader2 className="w-4 h-4 animate-spin" />}<span>{sending ? c.sending : c.submit}</span>
           </button>
         )}
       </div>
