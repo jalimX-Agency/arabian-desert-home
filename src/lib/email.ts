@@ -8,6 +8,8 @@ import { reveillonLine } from "@/lib/reveillon";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 const FROM = "Arabian Desert Home <noreply@arabiandeserthome.ma>";
+/** Where a guest answering one of our emails actually writes: noreply@ has no mailbox. */
+const REPLY_TO = "info@arabiandeserthome.ma";
 const TO = "info@arabiandeserthome.ma";
 const SITE_URL = "https://www.arabiandeserthome.ma";
 
@@ -77,6 +79,7 @@ export async function sendReviewRequestEmail(to: string, firstName: string, lang
   const t = REVIEW_I18N[lang];
   await resend.emails.send({
     from: FROM,
+    replyTo: REPLY_TO,
     to: TO,
     subject: t.subject,
     html: `
@@ -112,6 +115,7 @@ async function getAdminEmail(): Promise<string> {
 export async function sendContactConfirmation(to: string, name: string, subject: string) {
   await resend.emails.send({
     from: FROM,
+    replyTo: REPLY_TO,
     to,
     subject: `Nous avons bien reçu votre message — ${subject}`,
     html: `
@@ -477,6 +481,7 @@ export async function sendReservationConfirmation(
   const t = BOOKING_I18N[lang];
   await resend.emails.send({
     from: FROM,
+    replyTo: REPLY_TO,
     to,
     subject: items.length > 1 ? t.received.subjectMany(items.length) : t.received.subjectOne(getServiceName(items[0], lang)),
     html: `
@@ -522,6 +527,7 @@ export async function sendReservationConfirmedEmail(
     : "";
   await resend.emails.send({
     from: FROM,
+    replyTo: REPLY_TO,
     to,
     subject: t.confirmed.subject,
     html: `
@@ -569,6 +575,7 @@ export async function sendReservationCancelledByAdminEmail(
   const t = BOOKING_I18N[lang];
   await resend.emails.send({
     from: FROM,
+    replyTo: REPLY_TO,
     to,
     subject: t.cancelled.subject,
     html: `
@@ -708,6 +715,7 @@ export async function sendDiscountEmail(o: DiscountEmail) {
     `<tr><td style="padding:9px 0;color:#888;border-bottom:1px solid #e3efe7">${label}</td><td style="padding:9px 0;text-align:right;border-bottom:1px solid #e3efe7;${style}">${value}</td></tr>`;
   await resend.emails.send({
     from: FROM,
+    replyTo: REPLY_TO,
     to: o.to,
     subject: t.subject,
     html: `
@@ -859,6 +867,7 @@ export async function sendPaymentReceivedEmail(o: PaymentReceivedEmail) {
     `<tr><td style="padding:9px 0;color:#888;border-bottom:1px solid #e3efe7">${label}</td><td style="padding:9px 0;text-align:right;border-bottom:1px solid #e3efe7;${strong ? "font-weight:700;font-size:16px;color:#1e6b3f" : "color:#333"}">${value}</td></tr>`;
   await resend.emails.send({
     from: FROM,
+    replyTo: REPLY_TO,
     to: o.to,
     subject: t.subject,
     html: `
@@ -967,6 +976,7 @@ export async function sendReservationModifiedEmail(
   const t = BOOKING_I18N[lang];
   await resend.emails.send({
     from: FROM,
+    replyTo: REPLY_TO,
     to,
     subject: t.modified.subject,
     html: `
@@ -1094,6 +1104,7 @@ export async function sendDevisToClient(
   const t = DEVIS_I18N[lang];
   await resend.emails.send({
     from: FROM,
+    replyTo: REPLY_TO,
     to,
     subject: t.subject(reference),
     html: `
@@ -1312,6 +1323,7 @@ export async function sendDepositRequestEmail(o: DepositRequestEmail) {
   const money = (n: number) => `${formatMoney(n, o.lang)} ${o.currency}`;
   await resend.emails.send({
     from: FROM,
+    replyTo: REPLY_TO,
     to: o.to,
     subject: t.subject,
     html: `
