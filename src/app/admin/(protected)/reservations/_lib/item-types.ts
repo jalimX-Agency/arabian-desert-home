@@ -46,6 +46,8 @@ export interface EditableItem {
   /** The booking's status as loaded — read-only here; only used to flag items the
    *  client cancelled from their own page so the admin notices and can remove them. */
   status?: string;
+  /** Read-only: marks a New Year's Eve package (lib/reveillon). */
+  experiences?: string | null;
 }
 
 export function bookingToEditable(b: Booking): EditableItem {
@@ -69,6 +71,7 @@ export function bookingToEditable(b: Booking): EditableItem {
     lockedFromSave: true,
     label: b.label ?? "",
     status: b.status,
+    experiences: b.experiences ?? null,
   };
 }
 

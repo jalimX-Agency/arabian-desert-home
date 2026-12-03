@@ -2,7 +2,7 @@
  * Payment policy since 30 November 2026: a request is confirmed by a 50 % advance (see
  * DEPOSIT_RATE), which is never refunded if the guest cancels. Safe for the browser.
  */
-import { stayIncludesReveillonNight } from "@/lib/reveillon";
+import { isReveillonPackage } from "@/lib/reveillon";
 
 /** Requests made before this keep the terms they were made under (free cancellation of tents). */
 const SINCE = Date.UTC(2026, 10, 30);
@@ -10,9 +10,9 @@ const SINCE = Date.UTC(2026, 10, 30);
 /** Whether the advance of this reservation is non-refundable. New Year's Eve always was. */
 export function depositIsNonRefundable(
   createdAt: string | Date,
-  items: { checkIn?: string | Date | null; checkOut?: string | Date | null }[] = [],
+  items: { serviceType?: string; experiences?: string | null; checkIn?: string | Date | null; checkOut?: string | Date | null }[] = [],
 ): boolean {
-  return new Date(createdAt).getTime() >= SINCE || items.some((i) => stayIncludesReveillonNight(i.checkIn, i.checkOut));
+  return new Date(createdAt).getTime() >= SINCE || items.some((i) => isReveillonPackage(i));
 }
 
 type Lang = "fr" | "en" | "es" | "it";
