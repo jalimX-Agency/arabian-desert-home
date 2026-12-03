@@ -7,7 +7,7 @@ import { parseReservationLang } from "@/lib/reservation-lang";
 import { createGuestReservation } from "@/lib/create-reservation";
 import { getReveillonOffer } from "@/lib/reveillon-offer";
 import {
-  REVEILLON_CHECKOUT, REVEILLON_DATE, REVEILLON_PATH, SOIREE_CHILD_PERCENT, SOIREE_LABEL, SOIREE_PRICE_EUR,
+  REVEILLON_CHECKOUT, REVEILLON_DATE, REVEILLON_PACKAGE_NOTE, REVEILLON_PATH, SOIREE_CHILD_PERCENT, SOIREE_LABEL, SOIREE_PRICE_EUR,
   isReveillonOpen,
 } from "@/lib/reveillon";
 
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
     try {
       const p = await priceCartItem({
         serviceType: "suite", suiteId: t.suiteId, checkIn: REVEILLON_DATE, checkOut: REVEILLON_CHECKOUT,
-        quantity: 1, guests: t.adults, children: t.children, experiences: "Réveillon du 31 décembre inclus",
+        quantity: 1, guests: t.adults, children: t.children, experiences: REVEILLON_PACKAGE_NOTE,
       });
       priced.push(p);
     } catch {

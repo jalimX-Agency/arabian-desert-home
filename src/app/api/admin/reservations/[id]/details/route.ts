@@ -28,6 +28,8 @@ interface EditItem {
   children: number;
   totalAmount: number;
   currency?: string;
+  /** Tents only: the guest's wishes and the New Year's Eve package note. */
+  experiences?: string | null;
 }
 
 interface EditBody {
@@ -112,6 +114,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         children: item.children,
         totalAmount: roundMoney(item.totalAmount),
         currency: item.currency ?? "MAD",
+        ...(item.serviceType === "suite" && item.experiences !== undefined ? { experiences: item.experiences?.slice(0, 500) || null } : {}),
         // Editing details finalizes the reservation — auto-confirm rather than
         // leaving it in whatever mixed state it was in before the edit.
         status: "confirmed",

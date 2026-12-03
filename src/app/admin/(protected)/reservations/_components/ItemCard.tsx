@@ -15,7 +15,7 @@ import { serviceTypeOptions, serviceTypeLabel } from "../_lib/reservation-utils"
 import type { EditableItem, ServiceType, Catalog } from "../_lib/item-types";
 import { MoneyInput } from "@/components/admin/MoneyInput";
 import { formatMoney } from "@/lib/money";
-import { reveillonLine } from "@/lib/reveillon";
+import { isReveillonPackage, reveillonLine, stayIncludesReveillonNight, withReveillonPackage } from "@/lib/reveillon";
 
 interface ItemCardProps {
   item: EditableItem;
@@ -102,6 +102,24 @@ export function ItemCard({ item, catalog, computedPrice, onChange, onRemove }: I
               <Input type="number" min={1} value={item.quantity} onChange={(e) => onChange({ quantity: Math.max(1, Number(e.target.value)) })} />
             </div>
           </div>
+          {stayIncludesReveillonNight(item.checkIn, item.checkOut) && (
+            <label className="flex items-start gap-2 rounded-lg border border-amber-200 dark:border-amber-500/20 bg-amber-50/60 dark:bg-amber-500/10 p-2.5 cursor-pointer">
+              <Checkbox
+                checked={isReveillonPackage(item)}
+                onCheckedChange={(v) => onChange(v === true
+                  // The package price is the tent's rate for that night: re-price the line.
+                  ? { experiences: withReveillonPackage(item.experiences, true), customPrice: false, lockedFromSave: false }
+                  : { experiences: withReveillonPackage(item.experiences, false) })}
+                className="mt-0.5"
+              />
+              <span className="text-xs text-gray-700 dark:text-white/70">
+                <span className="font-medium">Offre Réveillon 31 décembre (soirée incluse)</span>
+                <span className="block text-gray-500 dark:text-white/50">
+                  Cochée : le prix passe au tarif Réveillon de la tente et les documents du client l'indiquent. Décochée : nuit simple, vérifiez le prix.
+                </span>
+              </span>
+            </label>
+          )}
         </>
       )}
       {item.serviceType === "activity" && (

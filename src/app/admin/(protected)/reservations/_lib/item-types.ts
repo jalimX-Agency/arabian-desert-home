@@ -46,6 +46,8 @@ export interface EditableItem {
   /** The booking's status as loaded — read-only here; only used to flag items the
    *  client cancelled from their own page so the admin notices and can remove them. */
   status?: string;
+  /** Read-only: marks a New Year's Eve package (lib/reveillon). */
+  experiences?: string | null;
 }
 
 export function bookingToEditable(b: Booking): EditableItem {
@@ -69,6 +71,7 @@ export function bookingToEditable(b: Booking): EditableItem {
     lockedFromSave: true,
     label: b.label ?? "",
     status: b.status,
+    experiences: b.experiences ?? null,
   };
 }
 
@@ -162,5 +165,7 @@ export function itemToPayload(it: EditableItem) {
     // The admin typed this price by hand: the server must keep it instead of recomputing.
     customPrice: it.customPrice,
     currency: it.currency,
+    // Only a tent carries the New Year's Eve package note.
+    experiences: it.serviceType === "suite" ? it.experiences ?? null : undefined,
   };
 }

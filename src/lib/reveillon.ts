@@ -85,6 +85,25 @@ type Lang4 = "fr" | "en" | "es" | "it";
 type DayLike = string | Date | null | undefined;
 const dayOf = (d: DayLike) => (!d ? null : typeof d === "string" ? d.slice(0, 10) : d.toISOString().slice(0, 10));
 
+/** Marks a tent stay booked as the New Year's Eve package (set by /api/reveillon). */
+export const REVEILLON_PACKAGE_NOTE = "Réveillon du 31 décembre inclus";
+
+/**
+ * A tent stay sold as the New Year's Eve package (soirée included). A stay over that night booked
+ * any other way (Booking.com, before the page existed, by hand) is a plain night: never call it the
+ * package on a document.
+ */
+export function isReveillonPackage(item: { serviceType?: string; experiences?: string | null; checkIn?: DayLike; checkOut?: DayLike }): boolean {
+  return (item.serviceType ?? "suite") === "suite" && !!item.experiences?.includes(REVEILLON_PACKAGE_NOTE) && stayIncludesReveillonNight(item.checkIn, item.checkOut);
+}
+
+/** Adds or removes the package note, keeping whatever the guest wrote in the same field. */
+export function withReveillonPackage(experiences: string | null | undefined, on: boolean): string | null {
+  const rest = (experiences ?? "").split(" · ").map((s) => s.trim()).filter((s) => s && s !== REVEILLON_PACKAGE_NOTE);
+  const next = on ? [...rest, REVEILLON_PACKAGE_NOTE] : rest;
+  return next.length ? next.join(" · ") : null;
+}
+
 /** A stay that includes the night of 31 Dec 2026, its price covering the soirée. Unlike
  *  stayTouchesReveillon, this stays true after the event: documents must keep saying it. */
 export function stayIncludesReveillonNight(checkIn: DayLike, checkOut: DayLike): boolean {
@@ -135,13 +154,13 @@ const LINE_COPY: Record<Lang4, {
  * guest's language. Returns null for every other line, which keeps its usual name.
  */
 export function reveillonLine(
-  item: { serviceType: string; label?: string | null; checkIn?: DayLike; checkOut?: DayLike },
+  item: { serviceType: string; label?: string | null; experiences?: string | null; checkIn?: DayLike; checkOut?: DayLike },
   tentName: string,
   lang: string,
 ): { name: string; includes: string } | null {
   const t = LINE_COPY[(lang in LINE_COPY ? lang : "fr") as Lang4];
   if (item.serviceType === "custom" && item.label === SOIREE_LABEL) return { name: t.soiree, includes: t.includesSoiree };
-  if (item.serviceType === "suite" && stayIncludesReveillonNight(item.checkIn, item.checkOut)) {
+  if (isReveillonPackage(item)) {
     const nights = Math.round((Date.parse(dayOf(item.checkOut)!) - Date.parse(dayOf(item.checkIn)!)) / 86_400_000);
     return { name: nights <= 1 ? t.oneNight(tentName) : t.longStay(tentName), includes: t.includesNight };
   }
