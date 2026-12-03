@@ -97,6 +97,13 @@ export function isReveillonPackage(item: { serviceType?: string; experiences?: s
   return (item.serviceType ?? "suite") === "suite" && !!item.experiences?.includes(REVEILLON_PACKAGE_NOTE) && stayIncludesReveillonNight(item.checkIn, item.checkOut);
 }
 
+/** Adds or removes the package note, keeping whatever the guest wrote in the same field. */
+export function withReveillonPackage(experiences: string | null | undefined, on: boolean): string | null {
+  const rest = (experiences ?? "").split(" · ").map((s) => s.trim()).filter((s) => s && s !== REVEILLON_PACKAGE_NOTE);
+  const next = on ? [...rest, REVEILLON_PACKAGE_NOTE] : rest;
+  return next.length ? next.join(" · ") : null;
+}
+
 /** A stay that includes the night of 31 Dec 2026, its price covering the soirée. Unlike
  *  stayTouchesReveillon, this stays true after the event: documents must keep saying it. */
 export function stayIncludesReveillonNight(checkIn: DayLike, checkOut: DayLike): boolean {

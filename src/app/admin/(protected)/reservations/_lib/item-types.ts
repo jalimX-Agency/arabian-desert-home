@@ -165,5 +165,7 @@ export function itemToPayload(it: EditableItem) {
     // The admin typed this price by hand: the server must keep it instead of recomputing.
     customPrice: it.customPrice,
     currency: it.currency,
+    // Only a tent carries the New Year's Eve package note.
+    experiences: it.serviceType === "suite" ? it.experiences ?? null : undefined,
   };
 }
