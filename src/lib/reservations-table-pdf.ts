@@ -2,13 +2,45 @@ import type { Booking, Reservation } from "@prisma/client";
 import { escapeHtml, getLogoDataUri } from "@/lib/fiche-pdf";
 import { formatMoney, sumMoney } from "@/lib/money";
 import { calendarDay, dayKey, nightsBetweenDays } from "@/lib/calendar-day";
+import { reveillonLine } from "@/lib/reveillon";
+import { balanceDue } from "@/lib/payments";
 
 export type TableBooking = Booking & {
   suite?: { name: string } | null;
   activity?: { name: string } | null;
   dayPass?: { name: string } | null;
-  reservation?: Pick<Reservation, "id" | "channel" | "specialReqs"> | null;
+  reservation?: (Pick<Reservation, "id" | "channel" | "specialReqs"> & Partial<Pick<Reservation, "totalAmount" | "currency" | "discount" | "depositAmount">> & {
+    payments?: { amount: number; method: string }[];
+  }) | null;
 };
+
+const METHOD_LABEL: Record<string, string> = {
+  bank_transfer: "virement", cash: "espèces", card: "carte", booking_com: "Booking.com", other: "autre",
+};
+
+/** Where the money of a reservation stands: total, received (and how), left to collect. */
+interface Money { total: number; paid: number; balance: number; currency: string; methods: string[]; discount: number; deposit: number | null }
+function moneyOf(b: TableBooking): Money | null {
+  const r = b.reservation;
+  if (!r || r.totalAmount === undefined || r.totalAmount === null) return null;
+  const pays = r.payments ?? [];
+  const paid = sumMoney(pays.map((p) => p.amount));
+  return {
+    total: r.totalAmount, paid, balance: balanceDue(r.totalAmount, paid), currency: r.currency ?? b.currency,
+    methods: [...new Set(pays.map((p) => METHOD_LABEL[p.method] ?? p.method))], discount: r.discount ?? 0, deposit: r.depositAmount ?? null,
+  };
+}
+
+function paymentCell(m: Money | null, status: string): string {
+  if (!m) return `<span class="sub">—</span>`;
+  const lines: string[] = [];
+  lines.push(`<div>Total ${escapeHtml(fmtMoney(m.total, m.currency))}</div>`);
+  if (m.discount > 0) lines.push(`<div class="sub">dont réduction − ${escapeHtml(fmtMoney(m.discount, m.currency))}</div>`);
+  if (m.paid > 0) lines.push(`<div class="paid">Reçu ${escapeHtml(fmtMoney(m.paid, m.currency))}</div>${m.methods.length ? `<div class="sub">${escapeHtml(m.methods.join(", "))}</div>` : ""}`);
+  else if (m.deposit && (status === "awaiting_payment" || status === "payment_review")) lines.push(`<div class="sub">Acompte demandé ${escapeHtml(fmtMoney(m.deposit, m.currency))}</div>`);
+  lines.push(m.balance > 0 ? `<div class="due">Reste ${escapeHtml(fmtMoney(m.balance, m.currency))}</div>` : `<div class="paid">Réglé</div>`);
+  return lines.join("");
+}
 
 const SERVICE_LABEL: Record<string, string> = { suite: "Tente", activity: "Activité", daypass: "Day Pass", custom: "Prestation" };
 const CHANNEL_LABEL: Record<string, string> = {
@@ -42,9 +74,11 @@ function fmtMoney(amount: number, currency: string): string {
 }
 
 function serviceName(b: TableBooking): string {
-  const base = b.serviceType === "custom"
+  const plain = b.serviceType === "custom"
     ? b.label || "Prestation"
     : b.suite?.name ?? b.activity?.name ?? b.dayPass?.name ?? "—";
+  // New Year's Eve package lines say so, like on the guest's documents.
+  const base = reveillonLine(b, plain, "fr")?.name ?? plain;
   return b.quantity > 1 ? `${base} × ${b.quantity}` : base;
 }
 
@@ -111,6 +145,17 @@ export function buildReservationsTableHtml(bookings: TableBooking[], scopeLabel:
   const totals = new Map<string, number[]>();
   for (const b of active) totals.set(b.currency, [...(totals.get(b.currency) ?? []), b.totalAmount]);
   const totalsText = totals.size ? [...totals].map(([cur, list]) => fmtMoney(sumMoney(list), cur)).join(" · ") : "—";
+
+  // Money per reservation (each counted once), live reservations only, split by currency.
+  const perRes = new Map<string, Money>();
+  for (const b of active) { const m = moneyOf(b); if (m) perRes.set(refOf(b), m); }
+  const byCur = (pick: (m: Money) => number) => {
+    const map = new Map<string, number[]>();
+    for (const m of perRes.values()) map.set(m.currency, [...(map.get(m.currency) ?? []), pick(m)]);
+    return map.size ? [...map].map(([cur, list]) => fmtMoney(sumMoney(list), cur)).join(" · ") : "—";
+  };
+  const paidText = byCur((m) => m.paid);
+  const dueText = byCur((m) => m.balance);
   const tentNights = active
     .filter((b) => b.serviceType === "suite" && b.checkIn && b.checkOut)
     .reduce((n, b) => n + nightsBetweenDays(b.checkIn!, b.checkOut!) * Math.max(1, b.quantity), 0);
@@ -159,19 +204,19 @@ export function buildReservationsTableHtml(bookings: TableBooking[], scopeLabel:
       const notes = (b.reservation?.specialReqs ?? b.specialReqs ?? "").trim();
       const fullName = [realContact(b.firstName), realContact(b.lastName)].filter(Boolean).join(" ") || "—";
       const clientCell = startsGroup
-        ? `<div class="name">${escapeHtml(fullName)}</div>${contact ? `<div class="sub">${contact}</div>` : ""}${notes ? `<div class="note">${escapeHtml(notes.length > 140 ? `${notes.slice(0, 140)}…` : notes)}</div>` : ""}`
+        ? `<div class="name">${escapeHtml(fullName)}</div><div class="kind">${escapeHtml(CHANNEL_LABEL[b.reservation?.channel ?? "website"] ?? "Site web")}</div>${contact ? `<div class="sub">${contact}</div>` : ""}${notes ? `<div class="note">${escapeHtml(notes.length > 140 ? `${notes.slice(0, 140)}…` : notes)}</div>` : ""}`
         : "";
       return `
         <tr class="${startsGroup ? "group-start" : "group-cont"}${b.status === "cancelled" ? " cancelled" : ""}">
           <td class="ref">${startsGroup ? escapeHtml(ref) : ""}</td>
           <td>${clientCell}</td>
-          <td>${startsGroup ? escapeHtml(CHANNEL_LABEL[b.reservation?.channel ?? "website"] ?? "Site web") : ""}</td>
           <td><div class="kind">${escapeHtml(SERVICE_LABEL[b.serviceType] ?? b.serviceType)}</div>${escapeHtml(serviceName(b))}</td>
           <td class="nowrap">${datesCell(b)}</td>
           <td class="center">${b.serviceType === "custom" && !b.guests ? "—" : `${b.guests}${b.children > 0 ? ` <span class="sub">+ ${b.children} enf.</span>` : ""}`}</td>
           <td><span class="status ${status.cls}">${escapeHtml(status.label)}</span></td>
           <td class="amount">${escapeHtml(fmtMoney(b.totalAmount, b.currency))}</td>
-          <td class="sub nowrap">${escapeHtml(fmtDate(b.createdAt))}</td>
+          <td class="pay">${startsGroup ? paymentCell(moneyOf(b), b.status) : ""}</td>
+          <td class="sub nowrap">${escapeHtml(calendarDay(b.createdAt).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "UTC" }))}</td>
         </tr>`;
     }).join("");
 
@@ -217,7 +262,7 @@ export function buildReservationsTableHtml(bookings: TableBooking[], scopeLabel:
   .name { font-weight:600; }
   .kind { font-size:7pt; letter-spacing:.12em; text-transform:uppercase; color:var(--label); }
   .sub { color:var(--soft); font-size:8pt; }
-  .note { margin-top:3px; color:var(--soft); font-size:7.5pt; font-style:italic; max-width:230px; }
+  .note { margin-top:3px; color:var(--soft); font-size:7.5pt; font-style:italic; max-width:190px; }
   .nowrap { white-space:nowrap; }
   .center { text-align:center; }
   .amount { text-align:right; white-space:nowrap; font-weight:600; }
@@ -228,6 +273,9 @@ export function buildReservationsTableHtml(bookings: TableBooking[], scopeLabel:
   .summary { display:flex; justify-content:flex-end; gap:28px; margin-top:12px; padding-top:8px; border-top:1.5px solid var(--gold); font-size:9pt; }
   .summary span { color:var(--label); text-transform:uppercase; letter-spacing:.12em; font-size:7.5pt; margin-right:6px; }
   .summary strong { color:var(--gold); }
+  .pay { font-size:7.5pt; line-height:1.4; min-width:128px; }
+  .paid { color:#1e6b3f; font-weight:600; }
+  .due { color:#8a6414; font-weight:600; }
 </style></head>
 <body>
   <header>
@@ -245,17 +293,22 @@ export function buildReservationsTableHtml(bookings: TableBooking[], scopeLabel:
     <div class="kpi"><span>Prestations</span><strong>${bookings.length}</strong>${bookings.length !== active.length ? ` <span style="display:inline;letter-spacing:0;text-transform:none">(${bookings.length - active.length} annulée${bookings.length - active.length > 1 ? "s" : ""})</span>` : ""}</div>
     <div class="kpi"><span>Nuits de tente</span><strong>${tentNights}</strong></div>
     <div class="kpi"><span>Total (hors annulées)</span><strong>${escapeHtml(totalsText)}</strong></div>
+    <div class="kpi"><span>Déjà reçu ¹</span><strong>${escapeHtml(paidText)}</strong></div>
+    <div class="kpi"><span>Reste à encaisser ¹</span><strong>${escapeHtml(dueText)}</strong></div>
   </div>
   <table>
     <thead><tr>
-      <th>Réf.</th><th>Client</th><th>Canal</th><th>Prestation</th><th>Dates</th>
-      <th class="center">Voyageurs</th><th>Statut</th><th style="text-align:right">Montant</th><th>Reçue le</th>
+      <th>Réf.</th><th>Client / canal</th><th>Prestation</th><th>Dates</th>
+      <th class="center">Pers.</th><th>Statut</th><th style="text-align:right">Montant</th><th>Paiement</th><th>Reçue le</th>
     </tr></thead>
     ${sections}
   </table>
   <div class="summary">
     <div><span>Total (hors annulées)</span><strong>${escapeHtml(totalsText)}</strong></div>
+    <div><span>Déjà reçu</span><strong>${escapeHtml(paidText)}</strong></div>
+    <div><span>Reste à encaisser</span><strong>${escapeHtml(dueText)}</strong></div>
   </div>
+  <p class="sub" style="margin-top:6px;text-align:right">¹ Sur le total de chaque réservation listée (y compris ses prestations hors de cette période), annulées exclues.</p>
 </body></html>`;
 }
 
