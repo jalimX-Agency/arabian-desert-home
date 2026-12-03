@@ -29,7 +29,12 @@ export async function POST(req: NextRequest) {
       suite: { select: { name: true } },
       activity: { select: { name: true } },
       dayPass: { select: { name: true } },
-      reservation: { select: { id: true, channel: true, specialReqs: true } },
+      reservation: {
+        select: {
+          id: true, channel: true, specialReqs: true, totalAmount: true, currency: true, discount: true, depositAmount: true,
+          payments: { select: { amount: true, method: true } },
+        },
+      },
     },
   });
   if (found.length === 0) return NextResponse.json({ error: "Aucune réservation trouvée" }, { status: 404 });
