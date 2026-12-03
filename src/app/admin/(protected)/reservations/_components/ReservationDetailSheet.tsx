@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { localDay } from "@/lib/calendar-day";
 
 import { useEffect, useMemo, useState } from "react";
@@ -307,6 +308,8 @@ export function ReservationDetailSheet({
   const [currency, setCurrency] = useState("EUR");
   const [items, setItems] = useState<EditableItem[]>([]);
   const [saving, setSaving] = useState(false);
+  // Whether saving emails the guest their updated fiche. Booking platforms tell their own guests.
+  const [notifyClient, setNotifyClient] = useState(true);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
 
   useEffect(() => { fetchCatalog(setSuites, setActivities, setDayPasses); }, []);
@@ -325,6 +328,7 @@ export function ReservationDetailSheet({
     });
     setCurrency(primary.currency ?? "EUR");
     setItems(group.items.map(bookingToEditable));
+    setNotifyClient(!OTA_CHANNELS.includes(groupChannel(group)));
   }, [group]);
 
   // Keep auto-priced items in sync with date/service/guest changes. Saved lines keep the amount
@@ -376,6 +380,7 @@ export function ReservationDetailSheet({
           lang: contact.lang,
         },
         items: [...items.map(itemToPayload), ...deletedItems],
+        notifyClient,
       };
 
       await fetch(`/api/admin/reservations/${group.id}/details`, {
@@ -546,7 +551,11 @@ export function ReservationDetailSheet({
             {saving && <Loader2 className="w-4 h-4 animate-spin" />}
             Enregistrer les modifications
           </Button>
-          <p className="text-[11px] text-gray-400 text-center">La réservation sera confirmée et le client recevra sa fiche par email.</p>
+          <label className="flex items-center justify-center gap-2 text-xs text-gray-500 dark:text-white/60 cursor-pointer">
+            <Checkbox checked={notifyClient} onCheckedChange={(v) => setNotifyClient(v === true)} />
+            Envoyer au client un email avec sa fiche mise à jour
+          </label>
+          <p className="text-[11px] text-gray-400 text-center">La réservation sera confirmée{notifyClient ? " et le client recevra sa fiche par email" : ", sans email au client"}.</p>
         </SheetFooter>
       </SheetContent>
 
