@@ -44,6 +44,8 @@ interface EditBody {
     lang?: string;
   };
   items: EditItem[];
+  /** false: save quietly, no email to the guest. Defaults to sending (older clients). */
+  notifyClient?: boolean;
 }
 
 /** Full-detail edit of a reservation — contact info, per-item dates/guests/price, add/remove items.
@@ -136,7 +138,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   // PDF generation (cold Chromium boot) can take longer than the edge/proxy holds a
   // request open, so it runs after the response is sent — same fix as the confirm-status route.
-  after(async () => {
+  if (body.notifyClient !== false) after(async () => {
     try {
       const reservationRef = `ADH-${id.slice(-8).toUpperCase()}`;
       const paidAmount = await reservationPaid(id);
