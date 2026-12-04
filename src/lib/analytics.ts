@@ -4,6 +4,7 @@
  * can override them per environment.
  */
 import { classifySource } from "@/lib/lead-source";
+import { FUNNEL_KIND, type FunnelStep } from "@/lib/funnel";
 
 export const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? "G-B2HNNGN22V";
 export const GOOGLE_ADS_ID = process.env.NEXT_PUBLIC_GOOGLE_ADS_ID ?? "AW-18270149902";
@@ -238,6 +239,30 @@ export function reportVisit(): void {
     else void fetch("/api/visit", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true });
   } catch {
     // Never let counting get in the way of the page.
+  }
+}
+
+const stepsReported = new Set<string>();
+
+/** Anonymous count of a step of the New Year's Eve booking form, once per step and page load,
+ *  so the admin can see where visitors stop. Silent on failure. */
+export function reportFunnelStep(step: FunnelStep): void {
+  if (typeof window === "undefined" || isPrivatePath(window.location.pathname)) return;
+  if (step !== "error" && stepsReported.has(step)) return;
+  stepsReported.add(step);
+  const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  const body = JSON.stringify({
+    kind: FUNNEL_KIND,
+    step,
+    source: classifySource(nav?.name ?? window.location.href, document.referrer, window.location.hostname),
+    page: window.location.pathname,
+    lang: languageFromPath(window.location.pathname),
+  });
+  try {
+    if (navigator.sendBeacon) navigator.sendBeacon("/api/lead-event", new Blob([body], { type: "application/json" }));
+    else void fetch("/api/lead-event", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true });
+  } catch {
+    // Never let counting get in the way of the form.
   }
 }
 

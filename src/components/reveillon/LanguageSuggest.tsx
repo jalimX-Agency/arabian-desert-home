@@ -14,6 +14,9 @@ const COPY: Record<Lang, { text: string; action: string; close: string }> = {
   it: { text: "Questa pagina è disponibile in italiano", action: "Leggi in italiano", close: "Chiudi" },
 };
 const DISMISS_KEY = "adh-reveillon-lang-suggest-closed";
+const REDIRECTED_KEY = "adh-reveillon-lang-redirected";
+/** Google Ads click ids: present only when the visitor arrived from an ad. */
+const AD_CLICK = /[?&](gclid|gbraid|wbraid)=/;
 
 /** The visitor's preferred site language, from the browser's first language (null when not one of ours). */
 function preferredLanguage(): Lang | null {
@@ -24,7 +27,9 @@ function preferredLanguage(): Lang | null {
 /**
  * Ads sometimes send a visitor to the New Year's Eve page in another language than their own
  * (Italians on the French page). Offers the page in the browser's language, in that language,
- * keeping the query string so the ad click stays attributed.
+ * keeping the query string so the ad click stays attributed. A visitor who just clicked an ad
+ * is sent straight to their language (once per browsing session, so choosing another language
+ * afterwards is respected); search engines never carry an ad click id, so they are not affected.
  */
 export function LanguageSuggest({ lang }: { lang: Lang }) {
   const [target, setTarget] = useState<Lang | null>(null);
@@ -33,7 +38,15 @@ export function LanguageSuggest({ lang }: { lang: Lang }) {
     let closed = false;
     try { closed = sessionStorage.getItem(DISMISS_KEY) === "1"; } catch { /* storage blocked: show it */ }
     const preferred = preferredLanguage();
-    if (!closed && preferred && preferred !== lang) setTarget(preferred);
+    if (!preferred || preferred === lang) return;
+    let redirected = true;
+    try { redirected = sessionStorage.getItem(REDIRECTED_KEY) === "1"; } catch { /* storage blocked: never redirect */ }
+    if (!redirected && AD_CLICK.test(window.location.search)) {
+      try { sessionStorage.setItem(REDIRECTED_KEY, "1"); } catch { /* ignore */ }
+      window.location.replace(`${reveillonHref(preferred)}${window.location.search}`);
+      return;
+    }
+    if (!closed) setTarget(preferred);
   }, [lang]);
 
   if (!target) return null;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { FUNNEL_LABEL, type FunnelStep } from "@/lib/funnel";
 import { MessageCircle, Phone, FileText, Eye, MousePointerClick, Percent, Layers, Filter, X, ArrowUp, ArrowDown } from "lucide-react";
 
 interface Row { key: string; visits: number; pageViews: number; whatsapp: number; phone: number; form: number }
@@ -14,6 +15,7 @@ interface Stats {
   byDevice: Row[];
   byPage: Row[];
   series: { day: string; visits: number; pageViews: number; leads: number }[];
+  funnel?: { step: FunnelStep; all: number; ads: number }[];
   options: { countries: { key: string; n: number }[]; pages: { key: string; n: number }[] };
   visitsSince: string | null;
 }
@@ -82,6 +84,45 @@ function Bars({ data, color, title }: { data: { day: string; n: number }[]; colo
         <span>{data.length ? dayLabel(data[0].day) : ""}</span>
         <span>{data.length ? dayLabel(data[data.length - 1].day) : ""}</span>
       </div>
+    </div>
+  );
+}
+
+/** How far visitors go in the New Year's Eve booking form, all sources and from ads. */
+function FunnelTable({ rows }: { rows: { step: FunnelStep; all: number; ads: number }[] }) {
+  const top = Math.max(1, rows[0]?.all ?? 0);
+  const pct = (n: number, of: number) => (of > 0 ? `${Math.round((n / of) * 100)} %` : "—");
+  return (
+    <div className="bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl">
+      <div className="px-5 py-3 border-b border-gray-100 dark:border-white/10">
+        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Formulaire Réveillon : où les visiteurs s’arrêtent</h3>
+        <p className="text-xs text-gray-400">Une fois par étape et par visite, sans cookie · % par rapport au formulaire affiché</p>
+      </div>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-[11px] uppercase tracking-wide text-gray-400">
+            <th className="text-left font-medium px-5 py-2">Étape</th>
+            <th className="text-right font-medium px-3 py-2">Tous</th>
+            <th className="text-right font-medium px-3 py-2">%</th>
+            <th className="text-right font-medium px-3 py-2">Annonces</th>
+            <th className="text-right font-medium px-5 py-2">%</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.step} className="border-t border-gray-100 dark:border-white/5">
+              <td className="px-5 py-2 text-gray-700 dark:text-gray-200">
+                <div>{FUNNEL_LABEL[r.step]}</div>
+                {r.step !== "error" && <div className="mt-1 h-1.5 rounded-full bg-amber-500/80" style={{ width: `${Math.round((r.all / top) * 100)}%` }} />}
+              </td>
+              <td className="text-right px-3 py-2 tabular-nums text-gray-900 dark:text-white">{r.all}</td>
+              <td className="text-right px-3 py-2 tabular-nums text-gray-400">{r.step === "error" ? "" : pct(r.all, rows[0].all)}</td>
+              <td className="text-right px-3 py-2 tabular-nums text-gray-900 dark:text-white">{r.ads}</td>
+              <td className="text-right px-5 py-2 tabular-nums text-gray-400">{r.step === "error" ? "" : pct(r.ads, rows[0].ads)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -345,6 +386,7 @@ export function LeadSourcesCard() {
       {stats && (
         <>
           <BreakTable title="Par source" rows={stats.bySource} label={(k) => SOURCE_LABEL[k] ?? k} active={filters.source} onPick={set("source")} />
+          {stats.funnel && stats.funnel.some((r) => r.all > 0) && <FunnelTable rows={stats.funnel} />}
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <BreakTable title="Par pays" rows={stats.byCountry} label={countryLabel} active={filters.country} onPick={set("country")} />
             <BreakTable
