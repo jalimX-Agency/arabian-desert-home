@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
 import { isLeadSource } from "@/lib/lead-source";
 import { VISIT_DEVICES } from "@/lib/visit";
+import { FUNNEL_KIND, FUNNEL_STEPS } from "@/lib/funnel";
 
 const DAY = 86_400_000;
 const KINDS = ["whatsapp", "phone", "form"] as const;
@@ -80,7 +81,7 @@ export async function GET(req: NextRequest) {
   if (page) fields.page = { contains: page, mode: "insensitive" };
 
   const visitWhere = (gte: Date, lt: Date): Prisma.SiteVisitWhereInput => ({ createdAt: { gte, lt }, ...fields });
-  const leadWhere = (gte: Date, lt: Date): Prisma.LeadEventWhereInput => ({ createdAt: { gte, lt }, ...fields });
+  const leadWhere = (gte: Date, lt: Date): Prisma.LeadEventWhereInput => ({ createdAt: { gte, lt }, kind: { in: [...KINDS] }, ...fields });
   const vw = visitWhere(start, end);
   const lw = leadWhere(start, end);
 
@@ -94,7 +95,7 @@ export async function GET(req: NextRequest) {
     lSource, lCountry, lLang, lDevice, lPage,
     visitRows, leadRows,
     prevVisits, prevViews, prevLeads,
-    optionCountries, optionPages, firstVisit,
+    optionCountries, optionPages, firstVisit, stepRows,
   ] = await Promise.all([
     vGroup("source"), vGroup("country"), vGroup("lang"), vGroup("device"), vGroup("page"),
     lGroup("source"), lGroup("country"), lGroup("lang"), lGroup("device"), lGroup("page"),
@@ -106,7 +107,18 @@ export async function GET(req: NextRequest) {
     db.siteVisit.groupBy({ by: ["country"], where: { createdAt: { gte: start, lt: end } }, _count: { _all: true } }),
     db.siteVisit.groupBy({ by: ["page"], where: { createdAt: { gte: start, lt: end }, entry: true }, _count: { _all: true } }),
     db.siteVisit.aggregate({ _min: { createdAt: true } }),
+    db.leadEvent.groupBy({ by: ["page", "source"], where: { ...lw, kind: FUNNEL_KIND }, _count: { _all: true } }),
   ]);
+
+  // Booking-form steps (New Year's Eve page), all sources and from ads only.
+  const funnel = FUNNEL_STEPS.map((step) => {
+    const rows = stepRows.filter((r) => r.page.endsWith(`#${step}`));
+    return {
+      step,
+      all: rows.reduce((n, r) => n + r._count._all, 0),
+      ads: rows.filter((r) => r.source === "ads").reduce((n, r) => n + r._count._all, 0),
+    };
+  });
 
   const vRows = <T extends { entry: boolean; _count: { _all: number } }>(rows: T[], key: (r: T) => string) =>
     rows.map((r) => ({ key: key(r), entry: r.entry, n: r._count._all }));
@@ -143,6 +155,7 @@ export async function GET(req: NextRequest) {
     previous: { visits: prevVisits, pageViews: prevViews, leads: prevLeads },
     bySource, byCountry, byLang, byDevice, byPage,
     series: [...series.values()],
+    funnel,
     options: {
       countries: optionCountries.map((c) => ({ key: c.country || "unknown", n: c._count._all })).sort((a, b) => b.n - a.n).slice(0, 80),
       pages: optionPages.map((p) => ({ key: p.page, n: p._count._all })).sort((a, b) => b.n - a.n).slice(0, 60),

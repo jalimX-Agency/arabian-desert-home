@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Loader2, Minus, Plus, Sparkles, Tent, Car, Footprints } from "lucide-react";
 import { WhatsAppIcon } from "@/components/arabian/WhatsAppIcon";
 import { pickLocalized, type Language } from "@/lib/i18n/context";
 import { currentLeadSource } from "@/lib/lead-source";
+import { reportFunnelStep } from "@/lib/analytics";
 import { LANG_LOCALE } from "@/lib/reservation-lang";
 import { formatMoney } from "@/lib/money";
 import { eurToMad, SOIREE_CHILD_PERCENT, type ReveillonOffer, type ReveillonTent } from "@/lib/reveillon";
@@ -68,6 +69,20 @@ export function ReveillonWizard({ lang, offer, onOfferChange, initialFormula, in
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState<string | null>(null);
 
+  // Counts (anonymously) that the form came into view, once per page load.
+  useEffect(() => {
+    const el = document.getElementById("reserver-form");
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        reportFunnelStep("seen");
+        io.disconnect();
+      }
+    }, { threshold: 0.3 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   const tentName = (t: ReveillonTent) => pickLocalized(lang, t.name, t.nameEn, t.nameEs, t.nameIt);
   const tentOf = (id: string) => offer.tents.find((t) => t.suiteId === id);
   const availableTents = offer.tents.filter((t) => t.left > 0);
@@ -113,6 +128,7 @@ export function ReveillonWizard({ lang, offer, onOfferChange, initialFormula, in
       const err = validate(step);
       if (err) return setError(err);
       if (step === 0 && formula === "night") syncTents();
+      reportFunnelStep(String(to + 1) as "2" | "3" | "4" | "5");
     }
     setError("");
     setStep(to);
@@ -139,10 +155,12 @@ export function ReveillonWizard({ lang, offer, onOfferChange, initialFormula, in
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        reportFunnelStep("error");
         setError(c.errors[data.code] ?? c.errors.generic);
         fetch(`/api/reveillon?t=${Date.now()}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((o) => o && onOfferChange(o)).catch(() => {});
         return;
       }
+      reportFunnelStep("sent");
       setDone(data.manageUrl ?? "");
     } catch {
       setError(c.errors.generic);
