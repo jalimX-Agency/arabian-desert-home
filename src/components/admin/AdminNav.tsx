@@ -7,7 +7,7 @@ import { signOut } from "next-auth/react";
 import { useTheme } from "next-themes";
 import {
   LayoutDashboard, BedDouble, Zap, Sun, UtensilsCrossed,
-  MessageSquareQuote, CalendarCheck, Mail, Settings, LogOut, Images, Moon, BookOpen, Tag, FileText, Car,
+  MessageSquareQuote, CalendarCheck, Mail, Settings, LogOut, Images, Moon, BookOpen, CalendarDays, FileText, Car,
   Menu, X,
 } from "lucide-react";
 
@@ -19,7 +19,7 @@ const links = [
   { href: "/admin/activites", label: "Activités", icon: Zap },
   { href: "/admin/day-pass", label: "Day Pass", icon: Sun },
   { href: "/admin/transport", label: "Transport", icon: Car },
-  { href: "/admin/tarifs-saisonniers", label: "Tarifs & Fermetures", icon: Tag },
+  { href: "/admin/tarifs-saisonniers", label: "Calendrier & tarifs", icon: CalendarDays },
   { href: "/admin/restaurant", label: "Restaurant", icon: UtensilsCrossed },
   { href: "/admin/galerie", label: "Galerie", icon: Images },
   { href: "/admin/temoignages", label: "Témoignages", icon: MessageSquareQuote },
