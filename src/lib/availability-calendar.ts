@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { calendarDay, dayKey, DAY_MS } from "@/lib/calendar-day";
+import { balanceDue } from "@/lib/payments";
 import { windowForDate } from "@/lib/seasonal-price";
 import { isDateBlocked, unitsOnNight } from "@/lib/availability";
 
@@ -60,6 +61,13 @@ export interface CalendarBooking {
   amount: number;
   currency: string;
   label: string | null;
+  children: number;
+  phone: string;
+  notes: string | null;
+  /** Whole reservation, in its own currency. */
+  total: number;
+  paid: number;
+  totalCurrency: string;
 }
 
 const FK = { suite: "suiteId", activity: "activityId", dayPass: "dayPassId" } as const;
@@ -86,7 +94,8 @@ export async function loadCalendar(db: PrismaClient, from: Date, days: number): 
       },
       select: {
         id: true, serviceType: true, suiteId: true, activityId: true, dayPassId: true, checkIn: true, checkOut: true, date: true, quantity: true, guests: true, children: true,
-        firstName: true, lastName: true, status: true, totalAmount: true, currency: true, label: true, reservationId: true, reservation: { select: { channel: true } },
+        firstName: true, lastName: true, status: true, totalAmount: true, currency: true, label: true, reservationId: true, phone: true, specialReqs: true,
+        reservation: { select: { channel: true, phone: true, specialReqs: true, totalAmount: true, currency: true, payments: { select: { amount: true } } } },
       },
     }),
   ]);
@@ -150,6 +159,12 @@ export async function loadCalendar(db: PrismaClient, from: Date, days: number): 
       amount: b.totalAmount,
       currency: b.currency,
       label: b.label,
+      children: b.children,
+      phone: b.reservation?.phone || b.phone || "",
+      notes: b.reservation?.specialReqs || b.specialReqs,
+      total: b.reservation?.totalAmount ?? b.totalAmount,
+      paid: balanceDue(b.reservation?.payments.reduce((n, p) => n + p.amount, 0) ?? 0, 0), // rounded to cents
+      totalCurrency: b.reservation?.currency ?? b.currency,
     }];
   });
 

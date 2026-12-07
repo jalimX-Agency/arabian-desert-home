@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Lock } from "lucide-react";
-import { GROUPS, barClass, barTitle, channelOf, dayLabel, isWeekend, keyOf, type Bar, type CalendarData, type Row } from "./types";
+import { GROUPS, barClass, channelOf, dayLabel, isWeekend, keyOf, type Bar, type CalendarData, type Row } from "./types";
+import { BookingHoverCard, type Hover } from "./BookingHoverCard";
 
 export interface Selection { rowA: number; dayA: number; rowB: number; dayB: number }
 export type Field = "price" | "capacity";
@@ -53,6 +54,7 @@ export function CalendarGrid({ data, rows, today, colWidth, showPrices, selectio
   const [saving, setSaving] = useState<{ key: string; value: number } | null>(null);
   const [maxHeight, setMaxHeight] = useState<number>();
   const days = data.days;
+  const [hover, setHover] = useState<Hover | null>(null);
 
   // The box takes the rest of the screen, so both scrollbars are always in view.
   useLayoutEffect(() => {
@@ -182,8 +184,12 @@ export function CalendarGrid({ data, rows, today, colWidth, showPrices, selectio
           <td key={d} colSpan={hit.to - hit.from} className={`p-0.5 ${border}`}>
             <button
               type="button"
-              onClick={() => onOpenBooking(b)}
-              title={barTitle(b)}
+              onClick={() => { setHover(null); onOpenBooking(b); }}
+              onPointerEnter={(e) => { if (e.pointerType === "mouse") setHover({ bar: b, rect: e.currentTarget.getBoundingClientRect() }); }}
+              onPointerLeave={() => setHover(null)}
+              onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) setHover({ bar: b, rect: e.currentTarget.getBoundingClientRect() }); }}
+              onBlur={() => setHover(null)}
+              aria-label={`Réservation de ${b.guest}`}
               className={`block w-full h-10 rounded-md px-1.5 text-left leading-tight cursor-pointer hover:brightness-110 overflow-hidden ${barClass(b)}`}
             >
               <span className="flex items-center gap-1 text-[12px] font-semibold">
@@ -284,7 +290,7 @@ export function CalendarGrid({ data, rows, today, colWidth, showPrices, selectio
     <div className="relative min-w-0">
       <button type="button" aria-label="Semaine précédente" className={arrow} style={{ left: LABEL_WIDTH + 4 }} onClick={() => box.current?.scrollBy({ left: -7 * colWidth, behavior: "smooth" })}><ChevronLeft className="w-4 h-4" /></button>
       <button type="button" aria-label="Semaine suivante" className={`${arrow} right-4`} onClick={() => box.current?.scrollBy({ left: 7 * colWidth, behavior: "smooth" })}><ChevronRight className="w-4 h-4" /></button>
-      <div ref={box} style={{ maxHeight }} className="min-w-0 overflow-auto select-none rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#141414]">
+      <div ref={box} style={{ maxHeight }} onScroll={() => setHover(null)} className="min-w-0 overflow-auto select-none rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#141414]">
         <table className="border-separate border-spacing-0 table-fixed" style={{ width: LABEL_WIDTH + days.length * colWidth }}>
           <colgroup>
             <col style={{ width: LABEL_WIDTH }} />
@@ -335,6 +341,7 @@ export function CalendarGrid({ data, rows, today, colWidth, showPrices, selectio
           </tfoot>
         </table>
       </div>
+      {hover && <BookingHoverCard {...hover} rowName={data.rows.find((r) => keyOf(r) === hover.bar.row)?.name} />}
     </div>
   );
 }
