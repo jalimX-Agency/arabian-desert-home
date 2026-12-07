@@ -43,11 +43,30 @@ export interface CalendarRow {
   cells: CalendarCell[];
 }
 
+/** One booked line, placed on the grid: [start, end) in calendar days. */
+export interface CalendarBooking {
+  id: string;
+  /** Reservation to open (the line's own id when it has none). */
+  groupId: string;
+  /** "suite:<id>", "activity:<id>", "dayPass:<id>", or "other" for free lines. */
+  row: string;
+  start: string;
+  end: string;
+  guest: string;
+  status: string;
+  channel: string;
+  quantity: number;
+  people: number;
+  amount: number;
+  currency: string;
+  label: string | null;
+}
+
 const FK = { suite: "suiteId", activity: "activityId", dayPass: "dayPassId" } as const;
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
-export async function loadCalendar(db: PrismaClient, from: Date, days: number): Promise<{ days: string[]; rows: CalendarRow[] }> {
+export async function loadCalendar(db: PrismaClient, from: Date, days: number): Promise<{ days: string[]; rows: CalendarRow[]; bookings: CalendarBooking[] }> {
   const start = calendarDay(from).getTime();
   const dayList = Array.from({ length: days }, (_, i) => new Date(start + i * DAY_MS));
   const end = new Date(start + days * DAY_MS);
@@ -62,10 +81,13 @@ export async function loadCalendar(db: PrismaClient, from: Date, days: number): 
         OR: [
           // A day early on both sides: stored dates may sit a few hours off UTC midnight.
           { serviceType: "suite", checkIn: { lt: new Date(end.getTime() + DAY_MS) }, checkOut: { gt: new Date(start - DAY_MS) } },
-          { serviceType: { in: ["activity", "daypass"] }, date: { gte: new Date(start - DAY_MS), lt: new Date(end.getTime() + DAY_MS) } },
+          { serviceType: { in: ["activity", "daypass", "custom"] }, date: { gte: new Date(start - DAY_MS), lt: new Date(end.getTime() + DAY_MS) } },
         ],
       },
-      select: { serviceType: true, suiteId: true, activityId: true, dayPassId: true, checkIn: true, checkOut: true, date: true, quantity: true, guests: true, children: true },
+      select: {
+        id: true, serviceType: true, suiteId: true, activityId: true, dayPassId: true, checkIn: true, checkOut: true, date: true, quantity: true, guests: true, children: true,
+        firstName: true, lastName: true, status: true, totalAmount: true, currency: true, label: true, reservationId: true, reservation: { select: { channel: true } },
+      },
     }),
   ]);
 
@@ -107,7 +129,32 @@ export async function loadCalendar(db: PrismaClient, from: Date, days: number): 
       .filter((b) => match(b) && b.date && calendarDay(b.date).getTime() === day)
       .reduce((n, b) => n + b.guests + b.children, 0);
 
+  const placed: CalendarBooking[] = bookings.flatMap((b) => {
+    const stay = b.serviceType === "suite";
+    const first = stay ? b.checkIn : b.date;
+    if (!first) return [];
+    const row = stay ? `suite:${b.suiteId}` : b.activityId ? `activity:${b.activityId}` : b.dayPassId ? `dayPass:${b.dayPassId}` : "other";
+    const from = calendarDay(first).getTime();
+    const to = stay && b.checkOut ? calendarDay(b.checkOut).getTime() : from + DAY_MS;
+    return [{
+      id: b.id,
+      groupId: b.reservationId ?? b.id,
+      row,
+      start: dayKey(new Date(from)),
+      end: dayKey(new Date(to)),
+      guest: `${b.firstName} ${b.lastName}`.trim(),
+      status: b.status,
+      channel: b.reservation?.channel ?? "website",
+      quantity: b.quantity,
+      people: b.guests + b.children,
+      amount: b.totalAmount,
+      currency: b.currency,
+      label: b.label,
+    }];
+  });
+
   return {
+    bookings: placed,
     days: dayList.map((d) => dayKey(d)),
     rows: [
       ...suites.map((s) => row("suite", s, s.units, nightTaken(s.id), s.capacities)),
