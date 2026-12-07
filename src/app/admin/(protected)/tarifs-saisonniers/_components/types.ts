@@ -40,14 +40,3 @@ const CHANNEL_MARK: Record<string, { mark: string; label: string }> = {
   "trip.com": { mark: "Tr", label: "Trip.com" },
 };
 export const channelOf = (c: string) => CHANNEL_MARK[c] ?? { mark: "?", label: c };
-
-export function barTitle(b: Bar): string {
-  return [
-    `${b.guest} — ${channelOf(b.channel).label}`,
-    STATUS_STYLE[b.status]?.label ?? b.status,
-    b.label,
-    `${dayLabel(b.start, "d MMM")} → ${dayLabel(b.end, "d MMM")}`,
-    `${b.quantity > 1 ? `×${b.quantity} · ` : ""}${b.people} pers. · ${b.amount} ${b.currency}`,
-    "Cliquez pour ouvrir",
-  ].filter(Boolean).join("\n");
-}
