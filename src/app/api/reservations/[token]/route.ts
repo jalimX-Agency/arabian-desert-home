@@ -7,6 +7,7 @@ import {
   reservationManageUrl,
 } from "@/lib/email";
 import { priceCartItem } from "@/lib/reservation-item";
+import { guestNotes, keepSystemNotes } from "@/lib/system-notes";
 import { parseReservationLang } from "@/lib/reservation-lang";
 import { calendarDay } from "@/lib/calendar-day";
 import { dayIsReveillon, stayTouchesReveillon } from "@/lib/reveillon";
@@ -52,7 +53,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tok
   const { token } = await params;
   const reservation = await loadReservation(token);
   if (!reservation) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  return NextResponse.json(reservation);
+  return NextResponse.json({ ...reservation, specialReqs: guestNotes(reservation.specialReqs) || null });
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
@@ -81,7 +82,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ to
     } catch (err) {
       console.error("Failed to notify admin of item cancellation:", err);
     }
-    return NextResponse.json(updated);
+    return NextResponse.json({ ...updated, specialReqs: guestNotes(updated!.specialReqs) || null });
   }
 
   if (action === "cancelAll") {
@@ -99,7 +100,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ to
         console.error("Failed to notify admin of reservation cancellation:", err);
       }
     }
-    return NextResponse.json(updated);
+    return NextResponse.json({ ...updated, specialReqs: guestNotes(updated!.specialReqs) || null });
   }
 
   if (action === "modifyItem") {
@@ -200,13 +201,23 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ to
         if (r.status === "rejected") console.error("Failed to send reservation-modified email:", r.reason);
       });
     });
-    return NextResponse.json(updated);
+    return NextResponse.json({ ...updated, specialReqs: guestNotes(updated!.specialReqs) || null });
   }
 
   if (action === "updateSpecialReqs") {
     const { specialReqs } = body as { specialReqs?: string };
-    await db.reservation.update({ where: { id: reservation.id }, data: { specialReqs: specialReqs || null } });
-    return NextResponse.json(await loadReservation(token));
+    // The lines carry a copy of the notes: write both, so every admin screen shows the same text.
+    const notes = keepSystemNotes(
+      guestNotes(String(specialReqs ?? "").slice(0, 2000)),
+      reservation.specialReqs,
+      ...reservation.items.map((i) => i.specialReqs),
+    );
+    await db.$transaction([
+      db.reservation.update({ where: { id: reservation.id }, data: { specialReqs: notes } }),
+      db.booking.updateMany({ where: { reservationId: reservation.id }, data: { specialReqs: notes } }),
+    ]);
+    const saved = await loadReservation(token);
+    return NextResponse.json({ ...saved, specialReqs: guestNotes(notes) || null });
   }
 
   return NextResponse.json({ error: "Invalid action" }, { status: 400 });
