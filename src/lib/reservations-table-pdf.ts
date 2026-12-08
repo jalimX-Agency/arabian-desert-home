@@ -4,6 +4,7 @@ import { formatMoney, sumMoney } from "@/lib/money";
 import { calendarDay, dayKey, nightsBetweenDays } from "@/lib/calendar-day";
 import { reveillonLine } from "@/lib/reveillon";
 import { balanceDue } from "@/lib/payments";
+import { guestNotes } from "@/lib/system-notes";
 
 export type TableBooking = Booking & {
   suite?: { name: string } | null;
@@ -34,7 +35,7 @@ function moneyOf(b: TableBooking): Money | null {
 function paymentCell(m: Money | null, status: string): string {
   if (!m) return `<span class="sub">—</span>`;
   const lines: string[] = [];
-  lines.push(`<div>Total ${escapeHtml(fmtMoney(m.total, m.currency))}</div>`);
+  lines.push(`<div>Total résa ${escapeHtml(fmtMoney(m.total, m.currency))}</div>`);
   if (m.discount > 0) lines.push(`<div class="sub">dont réduction − ${escapeHtml(fmtMoney(m.discount, m.currency))}</div>`);
   if (m.paid > 0) lines.push(`<div class="paid">Reçu ${escapeHtml(fmtMoney(m.paid, m.currency))}</div>${m.methods.length ? `<div class="sub">${escapeHtml(m.methods.join(", "))}</div>` : ""}`);
   else if (m.deposit && (status === "awaiting_payment" || status === "payment_review")) lines.push(`<div class="sub">Acompte demandé ${escapeHtml(fmtMoney(m.deposit, m.currency))}</div>`);
@@ -42,7 +43,6 @@ function paymentCell(m: Money | null, status: string): string {
   return lines.join("");
 }
 
-const SERVICE_LABEL: Record<string, string> = { suite: "Tente", activity: "Activité", daypass: "Day Pass", custom: "Prestation" };
 const CHANNEL_LABEL: Record<string, string> = {
   website: "Site web",
   email: "Email",
@@ -85,9 +85,31 @@ function serviceName(b: TableBooking): string {
 function datesCell(b: TableBooking): string {
   if (b.checkIn && b.checkOut) {
     const nights = Math.max(1, nightsBetweenDays(b.checkIn, b.checkOut));
-    return `${fmtDate(b.checkIn)} → ${fmtDate(b.checkOut)}<div class="sub">${nights} nuit${nights > 1 ? "s" : ""}</div>`;
+    return `<div class="strong">→ ${fmtShort(b.checkOut)}</div><div class="sub">départ · ${nights} nuit${nights > 1 ? "s" : ""}</div>`;
   }
-  return b.date ? fmtDate(b.date) : `<span class="sub">${b.serviceType === "custom" ? "pendant le séjour" : "—"}</span>`;
+  return b.date ? fmtShort(b.date) : `<span class="sub">${b.serviceType === "custom" ? "pendant le séjour" : "—"}</span>`;
+}
+
+function fmtShort(d: Date): string {
+  return calendarDay(d).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
+
+/** Short name of a line for the day's summary: the tent type, "Soirée du 31", "Transfert"… */
+function shortName(b: TableBooking): string {
+  if (b.serviceType === "suite") return b.suite?.name ?? "Tente";
+  const name = serviceName({ ...b, quantity: 1 });
+  if (/transfert|transport/i.test(name)) return "Transfert";
+  if (/^Réveillon.*Soirée$/.test(name)) return "Soirée du 31";
+  return name.split(" — ")[0];
+}
+
+/** Counts per short name for the day's banner. */
+function tally(lines: TableBooking[], count: (b: TableBooking) => number): [string, number][] {
+  const map = new Map<string, number>();
+  for (const b of lines) map.set(shortName(b), (map.get(shortName(b)) ?? 0) + count(b));
+  return [...map].sort(([x], [y]) => x.localeCompare(y, "fr"));
 }
 
 export function refOf(b: TableBooking): string {
@@ -174,10 +196,14 @@ export function buildReservationsTableHtml(bookings: TableBooking[], scopeLabel:
     days.set(key, [...(days.get(key) ?? []), b]);
   }
 
+  const columns = `<colgroup><col style="width:21%"><col style="width:33%"><col style="width:8%"><col style="width:12%"><col style="width:11%"><col style="width:15%"></colgroup>`;
+
   const sections = [...days].map(([key, lines]) => {
     const live = lines.filter((b) => b.status !== "cancelled");
-    const arrivals = live.filter((b) => b.serviceType === "suite").reduce((n, b) => n + Math.max(1, b.quantity), 0);
-    const activities = live.filter((b) => b.serviceType === "activity" || b.serviceType === "daypass").length;
+    const byName = (x: TableBooking, y: TableBooking) => shortName(x).localeCompare(shortName(y), "fr");
+    const tents = lines.filter((b) => b.serviceType === "suite").sort(byName);
+    const services = lines.filter((b) => b.serviceType !== "suite").sort(byName);
+    const tentCount = live.filter((b) => b.serviceType === "suite").reduce((n, b) => n + Math.max(1, b.quantity), 0);
     // People are counted once per reservation that day, not once per line.
     const byRes = new Map<string, TableBooking>();
     for (const b of live) {
@@ -187,44 +213,61 @@ export function buildReservationsTableHtml(bookings: TableBooking[], scopeLabel:
     }
     const adults = [...byRes.values()].reduce((n, b) => n + b.guests, 0);
     const kids = [...byRes.values()].reduce((n, b) => n + b.children, 0);
-    const facts = [
-      arrivals ? `${arrivals} tente${arrivals > 1 ? "s" : ""} à préparer` : "",
-      activities ? `${activities} activité${activities > 1 ? "s" : ""} / day pass` : "",
-      adults || kids ? `${adults} adulte${adults > 1 ? "s" : ""}${kids ? ` · ${kids} enfant${kids > 1 ? "s" : ""}` : ""}` : "",
-    ].filter(Boolean).join(" — ");
+    const people = adults || kids ? `${plural(adults, "adulte")}${kids ? ` · ${plural(kids, "enfant")}` : ""}` : "";
     const heading = key === "undated" ? "Sans date" : fmtDayHeading(new Date(key));
 
-    let previousRef = "";
-    const rows = lines.map((b) => {
+    const tentChips = tally(live.filter((b) => b.serviceType === "suite"), (b) => Math.max(1, b.quantity))
+      .map(([name, n]) => `<span class="chip tent"><b>${n}</b> ${escapeHtml(name)}</span>`);
+    // Services are counted in people (the quantity when a line has no head count).
+    const serviceChips = tally(live.filter((b) => b.serviceType !== "suite"), (b) => b.guests + b.children || Math.max(1, b.quantity))
+      .map(([name, n]) => `<span class="chip serv"><b>${n}</b> ${escapeHtml(name)}</span>`);
+
+    // Contact, notes and money are written once per reservation and per day.
+    const shown = new Set<string>();
+    const row = (b: TableBooking): string => {
       const ref = refOf(b);
-      const startsGroup = ref !== previousRef;
-      previousRef = ref;
+      const first = !shown.has(ref);
+      shown.add(ref);
       const status = STATUS[b.status] ?? { label: b.status, cls: "st-pending" };
-      const contact = [realContact(b.phone), realContact(b.email)].filter(Boolean).map((s) => escapeHtml(s!)).join("<br>");
-      const notes = (b.reservation?.specialReqs ?? b.specialReqs ?? "").trim();
       const fullName = [realContact(b.firstName), realContact(b.lastName)].filter(Boolean).join(" ") || "—";
-      const clientCell = startsGroup
-        ? `<div class="name">${escapeHtml(fullName)}</div><div class="kind">${escapeHtml(CHANNEL_LABEL[b.reservation?.channel ?? "website"] ?? "Site web")}</div>${contact ? `<div class="sub">${contact}</div>` : ""}${notes ? `<div class="note">${escapeHtml(notes.length > 140 ? `${notes.slice(0, 140)}…` : notes)}</div>` : ""}`
-        : "";
+      const contact = [realContact(b.phone), realContact(b.email)].filter(Boolean).map((v) => escapeHtml(v!)).join(" · ");
+      const notes = guestNotes(b.reservation?.specialReqs ?? b.specialReqs);
+      const channel = CHANNEL_LABEL[b.reservation?.channel ?? "website"] ?? "Site web";
+      const client = `<div class="name">${escapeHtml(fullName)}</div><div class="sub">${escapeHtml(ref)} · ${escapeHtml(channel)}</div>` + (first
+        ? `${contact ? `<div class="sub">${contact}</div>` : ""}${notes ? `<div class="note">${escapeHtml(notes.length > 320 ? `${notes.slice(0, 320)}…` : notes)}</div>` : ""}`
+        : "");
       return `
-        <tr class="${startsGroup ? "group-start" : "group-cont"}${b.status === "cancelled" ? " cancelled" : ""}">
-          <td class="ref">${startsGroup ? escapeHtml(ref) : ""}</td>
-          <td>${clientCell}</td>
-          <td><div class="kind">${escapeHtml(SERVICE_LABEL[b.serviceType] ?? b.serviceType)}</div>${escapeHtml(serviceName(b))}</td>
-          <td class="nowrap">${datesCell(b)}</td>
-          <td class="center">${b.serviceType === "custom" && !b.guests ? "—" : `${b.guests}${b.children > 0 ? ` <span class="sub">+ ${b.children} enf.</span>` : ""}`}</td>
+        <tr class="${b.status === "cancelled" ? "cancelled" : ""}">
+          <td class="item">${b.serviceType === "suite"
+            ? `${escapeHtml(shortName(b))}${b.quantity > 1 ? ` × ${b.quantity}` : ""}${serviceName(b).startsWith("Réveillon") ? `<div class="sub">Réveillon · soirée incluse</div>` : ""}`
+            : escapeHtml(serviceName(b))}</td>
+          <td>${client}</td>
+          <td class="pers">${b.serviceType === "custom" && !b.guests ? "—" : `<b>${b.guests}</b>${b.children > 0 ? `<div class="sub">+ ${b.children} enf.</div>` : ""}`}</td>
+          <td>${datesCell(b)}</td>
           <td><span class="status ${status.cls}">${escapeHtml(status.label)}</span></td>
-          <td class="amount">${escapeHtml(fmtMoney(b.totalAmount, b.currency))}</td>
-          <td class="pay">${startsGroup ? paymentCell(moneyOf(b), b.status) : ""}</td>
-          <td class="sub nowrap">${escapeHtml(calendarDay(b.createdAt).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "UTC" }))}</td>
+          <td class="pay"><div class="amount">${escapeHtml(fmtMoney(b.totalAmount, b.currency))}</div>${first ? paymentCell(moneyOf(b), b.status) : ""}</td>
         </tr>`;
-    }).join("");
+    };
+
+    const table = (kind: "tent" | "serv", title: string, rows: TableBooking[], dateTitle: string) => rows.length ? `
+      <table class="${kind}">${columns}
+        <thead><tr class="band"><th colspan="6">${title}</th></tr>
+        <tr><th>${kind === "tent" ? "Tente" : "Prestation"}</th><th>Client</th><th class="pers">Pers.</th><th>${dateTitle}</th><th>Statut</th><th>Montant</th></tr></thead>
+        <tbody>${rows.map(row).join("")}</tbody>
+      </table>` : "";
+
+    // Tents first, so a guest's contact details are read there.
+    const tentTable = table("tent", `Tentes · ${tentCount} à préparer`, tents, "Départ");
+    const serviceTable = table("serv", `Prestations · ${services.filter((b) => b.status !== "cancelled").length}`, services, "Date");
 
     return `
-      <tbody class="day">
-        <tr class="day-head"><td colspan="9"><span class="day-name">${escapeHtml(heading)}</span>${facts ? `<span class="day-facts">${escapeHtml(facts)}</span>` : ""}</td></tr>
-        ${rows}
-      </tbody>`;
+      <section class="day">
+        <div class="day-head">
+          <div><span class="day-name">${escapeHtml(heading)}</span><span class="day-facts">${escapeHtml(people)}</span></div>
+          ${tentChips.length || serviceChips.length ? `<div class="chips">${tentChips.join("")}${serviceChips.join("")}</div>` : ""}
+        </div>
+        ${tentTable}${serviceTable}
+      </section>`;
   }).join("");
 
   return `<!doctype html>
@@ -234,7 +277,7 @@ export function buildReservationsTableHtml(bookings: TableBooking[], scopeLabel:
 <style>
   @page { size: A4 landscape; margin: 12mm 10mm 14mm; }
   :root { --ink:#221c14; --soft:#5c5344; --label:#9c8e72; --gold:#b07f2c; --rule:#e3d6b2; --paper:#fbf7ee; }
-  * { box-sizing:border-box; }
+  * { box-sizing:border-box; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   body { margin:0; color:var(--ink); font-family:"Josefin Sans","Segoe UI",sans-serif; font-size:9.5pt; }
   header { display:flex; align-items:center; justify-content:space-between; padding-bottom:10px; border-bottom:1.5px solid var(--gold); margin-bottom:10px; }
   header img { height:34px; }
@@ -245,35 +288,41 @@ export function buildReservationsTableHtml(bookings: TableBooking[], scopeLabel:
   .kpi { flex:1; background:var(--paper); border:1px solid var(--rule); border-radius:6px; padding:7px 10px; }
   .kpi span { display:block; font-size:7pt; letter-spacing:.14em; text-transform:uppercase; color:var(--label); }
   .kpi strong { font-size:11pt; }
-  table { width:100%; border-collapse:collapse; }
+  table { width:100%; border-collapse:collapse; table-layout:fixed; margin-top:5px; }
   thead { display:table-header-group; }
-  th { white-space:nowrap; text-align:left; font-size:7.5pt; letter-spacing:.14em; text-transform:uppercase; color:var(--label); font-weight:600; padding:6px 6px; background:var(--paper); border-bottom:1px solid var(--rule); }
-  td { padding:6px 6px; vertical-align:top; border-bottom:1px solid #f0e9d8; }
+  th { text-align:left; font-size:7pt; letter-spacing:.13em; text-transform:uppercase; color:var(--label); font-weight:600; padding:3px 7px; border-bottom:1px solid var(--rule); }
+  tr.band th { font-size:8.5pt; font-weight:700; color:#fff; padding:4px 8px; border:0; }
+  table.tent tr.band th { background:#9a6b1c; }
+  table.serv tr.band th { background:#2f6f6a; }
+  table.tent td.item { border-left:3px solid #9a6b1c; }
+  table.serv td.item { border-left:3px solid #2f6f6a; }
+  td { padding:5px 7px; vertical-align:top; border-bottom:1px solid #ece3cc; overflow-wrap:anywhere; }
   tr { page-break-inside:avoid; }
-  tbody.day { page-break-inside:auto; }
-  tr.day-head td { background:#f3ead5; border-top:1.5px solid var(--gold); padding:7px 8px; page-break-after:avoid; }
-  .day-name { font-family:"Cinzel",serif; font-weight:600; font-size:10.5pt; margin-right:14px; }
-  .day-facts { color:var(--soft); font-size:8.5pt; }
-  tr.group-start td { border-top:1px solid var(--rule); }
-  tr.group-cont td { border-top:none; }
+  section.day { margin-bottom:16px; }
+  .day-head { background:#f3ead5; border-top:2px solid var(--gold); padding:7px 10px; page-break-inside:avoid; page-break-after:avoid; }
+  .day-name { font-family:"Cinzel",serif; font-weight:600; font-size:12pt; margin-right:14px; }
+  .day-facts { color:var(--soft); font-size:9pt; }
+  .chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:5px; }
+  .chip { background:#fff; border:1px solid; border-radius:99px; padding:1px 9px; font-size:8.5pt; }
+  .chip.tent { border-color:#9a6b1c; }
+  .chip.serv { border-color:#2f6f6a; }
+  .item { font-weight:700; font-size:10.5pt; line-height:1.25; }
+  .name, .strong { font-weight:600; }
+  .pers { text-align:center; }
+  .pers b { font-size:11pt; }
   tr.cancelled td { color:#9a8f86; }
-  tr.cancelled .amount { text-decoration:line-through; }
-  .ref { font-weight:700; color:var(--gold); white-space:nowrap; font-size:8.5pt; }
-  .name { font-weight:600; }
-  .kind { font-size:7pt; letter-spacing:.12em; text-transform:uppercase; color:var(--label); }
+  tr.cancelled .amount, tr.cancelled .item { text-decoration:line-through; }
   .sub { color:var(--soft); font-size:8pt; }
-  .note { margin-top:3px; color:var(--soft); font-size:7.5pt; font-style:italic; max-width:190px; }
-  .nowrap { white-space:nowrap; }
-  .center { text-align:center; }
-  .amount { text-align:right; white-space:nowrap; font-weight:600; }
-  .status { display:inline-block; padding:2px 8px; border-radius:99px; font-size:7.5pt; font-weight:600; white-space:nowrap; }
+  .note { margin-top:3px; padding:3px 6px; background:#fff4d6; border-left:2px solid #d9a521; font-size:8.5pt; white-space:pre-line; }
+  .amount { font-weight:700; font-size:9.5pt; }
+  .status { display:inline-block; padding:2px 7px; border-radius:99px; font-size:7.5pt; font-weight:600; }
   .st-pending { background:#fdf3d7; color:#8a6414; }
   .st-confirmed { background:#e3f3e8; color:#1e6b3f; }
   .st-cancelled { background:#f8e3e3; color:#7a3b3b; }
   .summary { display:flex; justify-content:flex-end; gap:28px; margin-top:12px; padding-top:8px; border-top:1.5px solid var(--gold); font-size:9pt; }
   .summary span { color:var(--label); text-transform:uppercase; letter-spacing:.12em; font-size:7.5pt; margin-right:6px; }
   .summary strong { color:var(--gold); }
-  .pay { font-size:7.5pt; line-height:1.4; min-width:128px; }
+  .pay { font-size:7.5pt; line-height:1.4; }
   .paid { color:#1e6b3f; font-weight:600; }
   .due { color:#8a6414; font-weight:600; }
 </style></head>
@@ -296,13 +345,7 @@ export function buildReservationsTableHtml(bookings: TableBooking[], scopeLabel:
     <div class="kpi"><span>Déjà reçu ¹</span><strong>${escapeHtml(paidText)}</strong></div>
     <div class="kpi"><span>Reste à encaisser ¹</span><strong>${escapeHtml(dueText)}</strong></div>
   </div>
-  <table>
-    <thead><tr>
-      <th>Réf.</th><th>Client / canal</th><th>Prestation</th><th>Dates</th>
-      <th class="center">Pers.</th><th>Statut</th><th style="text-align:right">Montant</th><th>Paiement</th><th>Reçue le</th>
-    </tr></thead>
-    ${sections}
-  </table>
+  ${sections}
   <div class="summary">
     <div><span>Total (hors annulées)</span><strong>${escapeHtml(totalsText)}</strong></div>
     <div><span>Déjà reçu</span><strong>${escapeHtml(paidText)}</strong></div>
