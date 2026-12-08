@@ -138,7 +138,7 @@ const isPackage = (b: TableBooking) => b.serviceType === "suite" && serviceName(
 function tally(lines: TableBooking[], name: (b: TableBooking) => string, count: (b: TableBooking) => number): string {
   const map = new Map<string, number>();
   for (const b of lines) map.set(name(b), (map.get(name(b)) ?? 0) + count(b));
-  return [...map].sort(([x], [y]) => x.localeCompare(y, "fr")).map(([n, c]) => `${escapeHtml(n)} <b>${c}</b>`).join("<i></i>");
+  return [...map].sort(([x], [y]) => x.localeCompare(y, "fr")).map(([n, c]) => `<span class="chip">${escapeHtml(n)} <b>${c}</b></span>`).join("");
 }
 
 /** Who comes: the tents' guests added up, else the largest line. A transfer counts every seat
@@ -170,19 +170,17 @@ function guestRow(lines: TableBooking[], billed: Set<string>): string {
 
   const tentCell = tents.map((b) => {
     const nights = b.checkIn && b.checkOut ? Math.max(1, nightsBetweenDays(b.checkIn, b.checkOut)) : 0;
-    return `<div class="tent">${escapeHtml(tentName(b))}${b.quantity > 1 ? ` × ${b.quantity}` : ""}</div>${nights ? `<div class="sub">${plural(nights, "nuit")} → ${shortDay(b.checkOut!)}</div>` : ""}`;
+    return `<div class="tent">${escapeHtml(tentName(b))}${b.quantity > 1 ? ` × ${b.quantity}` : ""}</div>${isPackage(b) ? `<div class="with">+ avec soirée du 31</div>` : ""}${nights ? `<div class="sub">${plural(nights, "nuit")} → départ ${shortDay(b.checkOut!)}</div>` : ""}`;
   }).join("");
 
   const extraLines = extras.map((b) => {
     const count = headcount(b);
-    return `<div>${escapeHtml(extraName(b))}${count > 1 ? ` <b>× ${count}</b>` : ""}</div>`;
+    return `<div class="extra">${escapeHtml(extraName(b))} <b>— ${count} pers.</b></div>`;
   });
-  // The New Year's Eve tent package includes the party: say it where the party is read.
-  if (tents.some(isPackage)) extraLines.unshift("<div>Soirée du 31 <span class=\"sub\">(avec la tente)</span></div>");
 
   const transferCell = transfers.map((b) => {
     const place = (b.label ?? "").split(/Prise en charge\s*:\s*/i)[1];
-    return `<div class="pickup">${place ? escapeHtml(place) : "Lieu à confirmer"}</div>`;
+    return place ? `<div class="pickup">${escapeHtml(place)}</div>` : `<div class="tbc">Lieu à confirmer</div>`;
   }).join("");
 
   // The balance belongs to the reservation: write it on its first day only.
@@ -190,11 +188,11 @@ function guestRow(lines: TableBooking[], billed: Set<string>): string {
   billed.add(refOf(first));
   const money = moneyOf(first);
   const payment = repeat
-    ? `<span class="sub">voir 1er jour</span>`
+    ? `<span class="sub">déjà compté le 1er jour</span>`
     : !money || !live.length
     ? `<span class="sub">—</span>`
     : money.balance > 0
-      ? `<div class="due">${escapeHtml(short(money.balance, money.currency))}</div><div class="sub">${money.paid > 0 ? `reçu ${escapeHtml(short(money.paid, money.currency))}` : `sur ${escapeHtml(short(money.total, money.currency))}`}</div>`
+      ? `<div class="sub">Reste</div><div class="due">${escapeHtml(short(money.balance, money.currency))}</div><div class="sub">${money.paid > 0 ? `déjà reçu ${escapeHtml(short(money.paid, money.currency))}` : `rien reçu`}</div>`
       : `<div class="paid">Payé</div><div class="sub">${escapeHtml(short(money.total, money.currency))}</div>`;
 
   const notes = guestNotes(first.reservation?.specialReqs ?? first.specialReqs).replace(/\s*\n\s*/g, " · ");
@@ -204,13 +202,13 @@ function guestRow(lines: TableBooking[], billed: Set<string>): string {
     <tbody class="guest${live.length ? "" : " cancelled"}">
       <tr>
         <td><div class="name">${escapeHtml(name)}</div><div class="sub">${[phone ? escapeHtml(phone) : "", escapeHtml(channel)].filter(Boolean).join(" · ")}</div>${flag}</td>
-        <td class="pers"><b>${adults}</b>${kids ? `<div class="sub">+${kids} enf.</div>` : ""}</td>
+        <td class="pers"><b>${adults + kids}</b>${kids ? `<div class="sub">${adults} ad. + ${kids} enf.</div>` : ""}</td>
         <td>${tentCell || empty}</td>
         <td>${extraLines.join("") || empty}</td>
         <td>${transferCell || empty}</td>
         <td class="money">${payment}</td>
       </tr>
-      ${notes ? `<tr><td></td><td colspan="5" class="note">${escapeHtml(notes.length > 300 ? `${notes.slice(0, 300)}…` : notes)}</td></tr>` : ""}
+      ${notes ? `<tr><td></td><td colspan="5" class="note"><b>Note :</b> ${escapeHtml(notes.length > 300 ? `${notes.slice(0, 300)}…` : notes)}</td></tr>` : ""}
     </tbody>`;
 }
 
@@ -259,22 +257,27 @@ export function buildReservationsTableHtml(bookings: TableBooking[], scopeLabel:
     const tents = live.filter((b) => b.serviceType === "suite");
     const tentCount = tents.reduce((n, b) => n + Math.max(1, b.quantity), 0);
     const extras = live.filter((b) => b.serviceType !== "suite" && !isTransfer(b));
-    // The party count includes the guests whose tent package comes with it.
-    const party = [...extras, ...tents.filter(isPackage)];
+    // Tents whose package includes the New Year's Eve party are told apart from the party-only guests.
+    const packages = tents.filter(isPackage);
     const transfers = live.filter(isTransfer);
+    const box = (label: string, value: string, detail = "") => `<div class="box"><div class="lbl">${label}</div><div class="val">${value}</div>${detail ? `<div class="det">${detail}</div>` : ""}</div>`;
     const summary = [
-      tentCount ? `<div><em>${plural(tentCount, "tente")}</em>${tally(tents, tentName, (b) => Math.max(1, b.quantity))}</div>` : "",
-      party.length ? `<div><em>Prestations</em>${tally(party, (b) => (isPackage(b) ? "Soirée du 31" : extraName(b)), headcount)}</div>` : "",
-      transfers.length ? `<div><em>Transfert</em><b>${transfers.reduce((n, b) => n + b.guests + b.children, 0)}</b> pers. · ${plural(transfers.length, "prise")} en charge</div>` : "",
+      tentCount ? box("Tentes", String(tentCount), tally(tents, tentName, (b) => Math.max(1, b.quantity))
+        + (packages.length ? `<div class="with">dont ${plural(packages.reduce((n, b) => n + Math.max(1, b.quantity), 0), "tente")} avec soirée (${packages.reduce((n, b) => n + headcount(b), 0)} pers.)</div>` : "")) : "",
+      ...[...new Set(extras.map(extraName))].sort((x, y) => x.localeCompare(y, "fr")).map((n) => {
+        const count = extras.filter((b) => extraName(b) === n).reduce((k, b) => k + headcount(b), 0);
+        return box(escapeHtml(n === "Soirée du 31" && packages.length ? "Soirée du 31 (sans tente)" : n), `${count} <small>pers.</small>`);
+      }),
+      transfers.length ? box("Transfert", `${transfers.reduce((n, b) => n + b.guests + b.children, 0)} <small>pers.</small>`, plural(transfers.length, "prise") + " en charge") : "",
     ].join("");
 
     return `
       <table>
-        <colgroup><col style="width:21%"><col style="width:7%"><col style="width:15%"><col style="width:25%"><col style="width:21%"><col style="width:11%"></colgroup>
+        <colgroup><col style="width:20%"><col style="width:9%"><col style="width:15%"><col style="width:24%"><col style="width:19%"><col style="width:13%"></colgroup>
         <thead>
           <tr class="day"><th colspan="6"><span>${escapeHtml(key === "undated" ? "Sans date" : fmtDayHeading(new Date(key)))}</span><small>${plural(people, "personne")}</small></th></tr>
-          ${summary ? `<tr class="summary"><th colspan="6">${summary}</th></tr>` : ""}
-          <tr class="cols"><th>Client</th><th class="pers">Pers.</th><th>Tente</th><th>Prestations</th><th>Transfert</th><th class="money">À encaisser</th></tr>
+          ${summary ? `<tr class="summary"><th colspan="6"><div class="boxes">${summary}</div></th></tr>` : ""}
+          <tr class="cols"><th>Client</th><th class="pers">Personnes</th><th>Tente (nuit)</th><th>Prestations</th><th>Transfert — prise en charge</th><th class="money">Paiement</th></tr>
         </thead>
         ${ordered.map((g) => guestRow(g, billed)).join("")}
       </table>`;
@@ -285,45 +288,52 @@ export function buildReservationsTableHtml(bookings: TableBooking[], scopeLabel:
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
-  @page { size: A4 landscape; margin: 10mm 10mm 13mm; }
+  @page { size: A4 landscape; margin: 9mm 9mm 12mm; }
   * { box-sizing:border-box; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-  body { margin:0; color:#1c1a17; font-family:"Inter","Segoe UI",sans-serif; font-size:9pt; line-height:1.35; }
-  header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
-  header img { height:30px; }
-  header h1 { font-size:14pt; margin:0; }
-  .meta { text-align:right; color:#6b655b; font-size:8pt; }
-  .meta b { color:#1c1a17; }
-  table { width:100%; border-collapse:collapse; table-layout:fixed; margin-bottom:14px; }
+  body { margin:0; color:#111; font-family:"Inter","Segoe UI",sans-serif; font-size:10pt; line-height:1.35; }
+  header { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  header img { height:32px; }
+  header h1 { font-size:16pt; margin:0; }
+  .meta { text-align:right; color:#444; font-size:9pt; }
+  .meta b { color:#111; }
+  table { width:100%; border-collapse:collapse; table-layout:fixed; margin-bottom:16px; border:1.5px solid #111; }
   thead { display:table-header-group; }
   th, td { text-align:left; vertical-align:top; overflow-wrap:anywhere; }
-  tr.day th { background:#1c1a17; color:#fff; padding:6px 9px; font-size:12pt; }
-  tr.day small { float:right; font-size:9pt; font-weight:500; color:#e8c988; padding-top:2px; }
-  tr.summary th { background:#f6efdd; padding:5px 9px; font-weight:400; }
-  tr.summary div { margin:1px 0; }
-  tr.summary em { display:inline-block; width:82px; font-style:normal; font-weight:700; }
-  tr.summary i { display:inline-block; width:18px; }
-  tr.cols th { font-size:7.5pt; text-transform:uppercase; letter-spacing:.08em; color:#7d766a; padding:4px 9px; border-bottom:1.5px solid #1c1a17; }
-  tbody.guest { page-break-inside:avoid; border-bottom:1px solid #d9d3c6; }
-  tbody.guest td { padding:6px 9px; }
-  tbody.guest tr + tr td { padding-top:0; }
-  tbody.guest td + td { border-left:1px solid #eee9dd; }
-  tbody.guest tr + tr td + td { border-left:0; }
-  tbody.cancelled { color:#9a948a; text-decoration:line-through; }
-  .name { font-weight:700; font-size:9.5pt; }
-  .sub { color:#7d766a; font-size:7.5pt; font-weight:400; }
-  .none { color:#c9c2b4; }
+  tr.day th { background:#111; color:#fff; padding:7px 10px; font-size:13.5pt; }
+  tr.day small { float:right; font-size:11pt; font-weight:700; color:#f3cf7a; padding-top:2px; }
+  tr.summary th { background:#f4ecd8; padding:7px 8px; font-weight:400; border-bottom:1.5px solid #111; }
+  .boxes { display:flex; flex-wrap:wrap; gap:6px; }
+  .box { background:#fff; border:1px solid #c9bfa6; border-radius:5px; padding:3px 10px 4px; min-width:100px; }
+  .box .lbl { font-size:8pt; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:#5b5245; }
+  .box .val { font-size:15pt; font-weight:700; line-height:1.15; }
+  .box .val small { font-size:9pt; font-weight:600; }
+  .box .det { font-size:9pt; color:#333; }
+  .box .det .with { display:table; margin-top:3px; }
+  .chip { margin-right:10px; white-space:nowrap; }
+  tr.cols th { font-size:8.5pt; text-transform:uppercase; letter-spacing:.04em; color:#111; background:#e6dcc3; padding:5px 8px; border:1px solid #a89f8a; }
+  tbody.guest { page-break-inside:avoid; }
+  tbody.guest td { padding:5px 8px; border:1px solid #b9b1a0; }
+  tbody.guest tr + tr td { border-top:0; }
+  tbody.guest:nth-of-type(even) td { background:#faf7ef; }
+  tbody.cancelled { color:#888; text-decoration:line-through; }
+  .name { font-weight:700; font-size:11pt; }
+  .sub { color:#4f4a42; font-size:8.5pt; font-weight:400; }
+  .none { color:#bbb; }
   .pers { text-align:center; }
-  .pers b { font-size:12pt; }
-  .tent { font-weight:700; font-size:10.5pt; color:#8a5a10; }
-  .pickup { font-weight:600; color:#1f5f5a; }
+  .pers b { font-size:16pt; line-height:1.1; }
+  .tent { font-weight:700; font-size:11.5pt; color:#7a4b06; }
+  .with { display:inline-block; margin:2px 0; padding:1px 6px; border-radius:4px; background:#ead7ff; color:#4b2380; font-size:8.5pt; font-weight:700; }
+  .extra { margin-bottom:2px; }
+  .pickup { font-weight:700; color:#0f5a52; }
+  .tbc { font-weight:700; color:#b3261e; }
   th.money, td.money { text-align:right; }
-  .due { font-weight:700; font-size:10.5pt; color:#a8480a; }
-  .paid { font-weight:700; color:#1e6b3f; }
-  .flag { display:inline-block; margin-top:3px; padding:1px 6px; border-radius:4px; background:#fde3b8; color:#7a4a06; font-size:7pt; font-weight:700; }
-  .flag.off { background:#eee; color:#777; }
-  td.note { background:#fff6d9; font-size:8pt; border-radius:4px; }
-  .totals { display:flex; justify-content:flex-end; gap:24px; border-top:1.5px solid #1c1a17; padding-top:7px; }
-  .totals span { color:#7d766a; margin-right:5px; }
+  .due { font-weight:700; font-size:12pt; color:#b3400a; }
+  .paid { font-weight:700; font-size:12pt; color:#1b6e3c; }
+  .flag { display:inline-block; margin-top:3px; padding:1px 6px; border-radius:4px; background:#fde3b8; color:#6d4105; font-size:8pt; font-weight:700; }
+  .flag.off { background:#eee; color:#666; }
+  td.note { background:#fff3c4 !important; font-size:9pt; }
+  .totals { display:flex; justify-content:flex-end; gap:28px; background:#f4ecd8; border:1px solid #c9bfa6; border-radius:5px; padding:6px 12px; margin-bottom:12px; font-size:11pt; }
+  .totals span { color:#444; margin-right:6px; }
 </style></head>
 <body>
   <header>
@@ -336,12 +346,12 @@ export function buildReservationsTableHtml(bookings: TableBooking[], scopeLabel:
       <div>Généré le ${escapeHtml(new Date().toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Casablanca" }))}</div>
     </div>
   </header>
-  ${sections}
   <div class="totals">
     <div><span>Total</span><b>${escapeHtml(byCur((m) => m.total))}</b></div>
     <div><span>Déjà reçu</span><b>${escapeHtml(byCur((m) => m.paid))}</b></div>
     <div><span>Reste à encaisser</span><b>${escapeHtml(byCur((m) => m.balance))}</b></div>
   </div>
+  ${sections}
 </body></html>`;
 }
 
