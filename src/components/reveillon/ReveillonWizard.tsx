@@ -5,7 +5,7 @@ import { Check, ChevronLeft, ChevronRight, Loader2, Minus, Plus, Sparkles, Tent,
 import { WhatsAppIcon } from "@/components/arabian/WhatsAppIcon";
 import { pickLocalized, type Language } from "@/lib/i18n/context";
 import { currentLeadSource } from "@/lib/lead-source";
-import { reportFunnelStep } from "@/lib/analytics";
+import { reportFunnelStep, trackEvent } from "@/lib/analytics";
 import { LANG_LOCALE } from "@/lib/reservation-lang";
 import { formatMoney } from "@/lib/money";
 import { eurToMad, SOIREE_CHILD_PERCENT, type ReveillonOffer, type ReveillonTent } from "@/lib/reveillon";
@@ -161,6 +161,8 @@ export function ReveillonWizard({ lang, offer, onOfferChange, initialFormula, in
         return;
       }
       reportFunnelStep("sent");
+      // Google Ads conversion: a Réveillon reservation request reached the server (no-op without analytics).
+      trackEvent("booking_form_submit", { service_types: "reveillon", formula });
       setDone(data.manageUrl ?? "");
     } catch {
       setError(c.errors.generic);
