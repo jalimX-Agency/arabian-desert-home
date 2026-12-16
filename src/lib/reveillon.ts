@@ -7,8 +7,9 @@ export const REVEILLON_DATE = "2026-12-31";
 export const REVEILLON_CHECKOUT = "2027-01-01";
 export const REVEILLON_PATH = "/reveillon-31-decembre";
 
-/** Seats for the soirée alone (guests who do not sleep at the camp). */
-export const SOIREE_SEATS = 40;
+/** Default seats for the soirée alone (guests who do not sleep at the camp); the admin can
+ *  change it from /admin/reveillon. */
+export const SOIREE_SEATS = 60;
 export const SOIREE_PRICE_EUR = 84;
 /** Children pay half; any age, but under-12s must come with an adult. */
 export const SOIREE_CHILD_PERCENT = 50;
