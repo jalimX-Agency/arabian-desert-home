@@ -1,13 +1,19 @@
 import { NextRequest } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { isLeadKind, isLeadSource } from "@/lib/lead-source";
 import { createRateCap } from "@/lib/rate-cap";
+import { createEventBuffer } from "@/lib/event-buffer";
 import { FUNNEL_KIND, isFunnelStep } from "@/lib/funnel";
 import { countryFromHeader, deviceFromUserAgent } from "@/lib/visit";
 
 export const dynamic = "force-dynamic";
 
 const allow = createRateCap(120);
+const buffer = createEventBuffer<Prisma.LeadEventCreateManyInput>((data) => db.leadEvent.createMany({ data }), {
+  maxAgeMs: 15 * 60_000,
+  maxItems: 30,
+});
 
 /**
  * Anonymous count of a lead action (WhatsApp tap, phone tap) or of a booking-form step. Stores the kind, the
@@ -33,15 +39,13 @@ export async function POST(request: NextRequest) {
 
   if (!allow()) return new Response(null, { status: 429 });
 
-  await db.leadEvent.create({
-    data: {
-      kind: isStep ? FUNNEL_KIND : (body.kind as string),
-      source: body.source,
-      page,
-      lang,
-      country: countryFromHeader(request.headers.get("x-vercel-ip-country")),
-      device: deviceFromUserAgent(request.headers.get("user-agent")),
-    },
+  await buffer({
+    kind: isStep ? FUNNEL_KIND : (body.kind as string),
+    source: body.source,
+    page,
+    lang,
+    country: countryFromHeader(request.headers.get("x-vercel-ip-country")),
+    device: deviceFromUserAgent(request.headers.get("user-agent")),
   });
   return new Response(null, { status: 204 });
 }
