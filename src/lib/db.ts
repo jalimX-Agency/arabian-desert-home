@@ -32,7 +32,8 @@ function withPgBouncerFlag(url: string | undefined): string | undefined {
 export const db =
   globalForPrisma.prisma ??
   new PrismaClient({
-    log: ['query'],
+    // Logging every query floods the production logs; keep it for local debugging.
+    log: process.env.NODE_ENV === 'production' ? ['error'] : ['query'],
     datasourceUrl: withPgBouncerFlag(process.env.DATABASE_URL),
   })
 

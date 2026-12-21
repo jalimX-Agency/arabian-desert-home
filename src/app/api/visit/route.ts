@@ -1,11 +1,12 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { isLeadSource } from "@/lib/lead-source";
+import { createRateCap } from "@/lib/rate-cap";
 import { countryFromHeader, deviceFromUserAgent, hasAdminSessionCookie, isBotUserAgent } from "@/lib/visit";
 
 export const dynamic = "force-dynamic";
 
-const MAX_PER_MINUTE = 600;
+const allow = createRateCap(300);
 
 /**
  * Anonymous count of a page view. Stores the source, the page path, the language, the
@@ -30,8 +31,7 @@ export async function POST(request: NextRequest) {
   if (!page.startsWith("/") || /^\/(admin|mes-reservations|devis|api)(\/|$)/.test(page)) return new Response(null, { status: 204 });
   const lang = typeof body.lang === "string" && ["fr", "en", "es", "it"].includes(body.lang) ? body.lang : "fr";
 
-  const recent = await db.siteVisit.count({ where: { createdAt: { gte: new Date(Date.now() - 60_000) } } });
-  if (recent >= MAX_PER_MINUTE) return new Response(null, { status: 429 });
+  if (!allow()) return new Response(null, { status: 429 });
 
   await db.siteVisit.create({
     data: {
