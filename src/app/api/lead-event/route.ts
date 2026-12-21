@@ -1,12 +1,13 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { isLeadKind, isLeadSource } from "@/lib/lead-source";
+import { createRateCap } from "@/lib/rate-cap";
 import { FUNNEL_KIND, isFunnelStep } from "@/lib/funnel";
 import { countryFromHeader, deviceFromUserAgent } from "@/lib/visit";
 
 export const dynamic = "force-dynamic";
 
-const MAX_PER_MINUTE = 120;
+const allow = createRateCap(120);
 
 /**
  * Anonymous count of a lead action (WhatsApp tap, phone tap) or of a booking-form step. Stores the kind, the
@@ -30,8 +31,7 @@ export async function POST(request: NextRequest) {
   const page = isStep ? `${path}#${body.step}` : path;
   const lang = typeof body.lang === "string" && ["fr", "en", "es", "it"].includes(body.lang) ? body.lang : "fr";
 
-  const recent = await db.leadEvent.count({ where: { createdAt: { gte: new Date(Date.now() - 60_000) } } });
-  if (recent >= MAX_PER_MINUTE) return new Response(null, { status: 429 });
+  if (!allow()) return new Response(null, { status: 429 });
 
   await db.leadEvent.create({
     data: {
