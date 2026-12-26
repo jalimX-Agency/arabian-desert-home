@@ -1,36 +1,39 @@
+import { cache } from "react";
 import { db } from "@/lib/db";
 import { calendarDay } from "@/lib/calendar-day";
 import { priceForDate } from "@/lib/seasonal-price";
 import { suitesAvailability } from "@/lib/availability";
 import { getReveillonSettings } from "@/lib/reveillon-settings";
 import {
-  REVEILLON_CHECKOUT, REVEILLON_DATE, SOIREE_CHILD_PERCENT, SOIREE_LABEL, SOIREE_PRICE_EUR,
-  isReveillonOpen, type ReveillonOffer,
+  SOIREE_CHILD_PERCENT, SOIREE_LABEL, isBeforeReveillon, reveillonCheckout, reveillonNight, reveillonYear, type ReveillonOffer,
 } from "@/lib/reveillon";
 
 /** Seats already taken for the soirée alone (adults + children of every live soirée line). */
-export async function soireeSeatsTaken(): Promise<number> {
+export async function soireeSeatsTaken(year: number): Promise<number> {
   const rows = await db.booking.aggregate({
-    where: { label: SOIREE_LABEL, date: calendarDay(REVEILLON_DATE), status: { not: "cancelled" } },
+    where: { label: SOIREE_LABEL, date: calendarDay(reveillonNight(year)), status: { not: "cancelled" } },
     _sum: { guests: true, children: true },
   });
   return (rows._sum.guests ?? 0) + (rows._sum.children ?? 0);
 }
 
-/** What can still be booked for the night of 31 Dec: soirée seats, tents left with their price, transport. */
-export async function getReveillonOffer(): Promise<ReveillonOffer> {
-  const night = calendarDay(REVEILLON_DATE);
-  const [suites, taken, transport, settings] = await Promise.all([
+/** What can still be booked for the night of 31 Dec of a year (the running one by default): soirée seats, tents left with their price, transport. */
+export async function getReveillonOffer(year = reveillonYear()): Promise<ReveillonOffer> {
+  const night = calendarDay(reveillonNight(year));
+  const [suites, taken, transport, { settings }] = await Promise.all([
     db.suite.findMany({ orderBy: { order: "asc" }, include: { seasonalPrices: true } }),
-    soireeSeatsTaken(),
+    soireeSeatsTaken(year),
     db.transportOption.findFirst({ where: { active: true }, orderBy: { order: "asc" } }),
-    getReveillonSettings(),
+    getReveillonSettings(year),
   ]);
-  const avail = await suitesAvailability(db as never, night, calendarDay(REVEILLON_CHECKOUT), { suiteIds: suites.map((s) => s.id) });
+  const avail = await suitesAvailability(db as never, night, calendarDay(reveillonCheckout(year)), { suiteIds: suites.map((s) => s.id) });
   const left = new Map(avail.map((a) => [a.suiteId, a.left]));
 
+  const ahead = year > reveillonYear() || isBeforeReveillon();
+
   return {
-    soiree: { priceEur: SOIREE_PRICE_EUR, childPercent: SOIREE_CHILD_PERCENT, seats: settings.seats, seatsLeft: settings.soireeOpen ? Math.max(0, settings.seats - taken) : 0 },
+    year,
+    soiree: { priceEur: settings.priceEur, childPercent: SOIREE_CHILD_PERCENT, seats: settings.seats, seatsLeft: settings.soireeOpen ? Math.max(0, settings.seats - taken) : 0 },
     tents: suites.map((s) => ({
       suiteId: s.id,
       slug: s.slug,
@@ -44,6 +47,10 @@ export async function getReveillonOffer(): Promise<ReveillonOffer> {
       left: Math.max(0, left.get(s.id) ?? 0),
     })),
     transport: transport && transport.currency === "EUR" ? { id: transport.id, name: transport.name, priceEur: transport.price } : null,
-    open: isReveillonOpen(),
+    open: settings.onSale && ahead,
+    notOnSale: !settings.onSale && ahead,
   };
 }
+
+/** Same, read once per render: a page needs it for its metadata and its content. */
+export const getPageReveillonOffer = cache(() => getReveillonOffer());

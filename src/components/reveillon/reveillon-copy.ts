@@ -2,7 +2,6 @@ import type { Language } from "@/lib/i18n/context";
 import { REVEILLON_WHATSAPP_MESSAGE as WA } from "@/lib/reveillon";
 
 export interface ReveillonCopy {
-  eyebrow: string;
   title: string;
   subtitle: string;
   ctaBook: string;
@@ -66,13 +65,13 @@ export interface ReveillonCopy {
   finalTitle: string;
   finalBody: string;
   closed: string;
+  notOnSale: string;
   whatsappMessage: string;
   errors: Record<string, string>;
 }
 
 export const REVEILLON_COPY: Record<Language, ReveillonCopy> = {
   fr: {
-    eyebrow: "Réveillon · 31 décembre 2026",
     title: "Réveillon sous les étoiles",
     subtitle: "Dîner servi à table, animation gnawa et folklorique, DJ et cracheurs de feu au cœur du désert d'Agafay, à 30 minutes de Marrakech.",
     ctaBook: "Réserver ma soirée",
@@ -150,6 +149,7 @@ export const REVEILLON_COPY: Record<Language, ReveillonCopy> = {
     ],
     finalTitle: "Les places sont limitées",
     finalBody: "Réservez dès maintenant votre réveillon dans le désert d'Agafay.",
+    notOnSale: "Les réservations en ligne pour le réveillon ne sont pas ouvertes pour le moment. Écrivez-nous sur WhatsApp pour être prévenu ou poser vos questions.",
     closed: "Les réservations pour le réveillon sont closes. Contactez-nous sur WhatsApp pour toute question.",
     whatsappMessage: WA.fr,
     errors: {
@@ -165,7 +165,6 @@ export const REVEILLON_COPY: Record<Language, ReveillonCopy> = {
     },
   },
   en: {
-    eyebrow: "New Year's Eve · 31 December 2026",
     title: "New Year's Eve under the stars",
     subtitle: "Dinner served at the table, gnawa and folk shows, DJ and fire performers in the heart of the Agafay desert, 30 minutes from Marrakech.",
     ctaBook: "Book my evening",
@@ -243,6 +242,7 @@ export const REVEILLON_COPY: Record<Language, ReveillonCopy> = {
     ],
     finalTitle: "Places are limited",
     finalBody: "Book your New Year's Eve in the Agafay desert now.",
+    notOnSale: "Online bookings for New Year's Eve are not open at the moment. Message us on WhatsApp to be told when they open, or with any question.",
     closed: "Bookings for New Year's Eve are closed. Contact us on WhatsApp with any question.",
     whatsappMessage: WA.en,
     errors: {
@@ -258,7 +258,6 @@ export const REVEILLON_COPY: Record<Language, ReveillonCopy> = {
     },
   },
   es: {
-    eyebrow: "Nochevieja · 31 de diciembre de 2026",
     title: "Nochevieja bajo las estrellas",
     subtitle: "Cena servida en la mesa, espectáculo gnawa y folclórico, DJ y escupefuegos en pleno desierto de Agafay, a 30 minutos de Marrakech.",
     ctaBook: "Reservar mi velada",
@@ -336,6 +335,7 @@ export const REVEILLON_COPY: Record<Language, ReveillonCopy> = {
     ],
     finalTitle: "Las plazas son limitadas",
     finalBody: "Reserve ya su Nochevieja en el desierto de Agafay.",
+    notOnSale: "Las reservas en línea para Nochevieja no están abiertas por el momento. Escríbanos por WhatsApp para que le avisemos o para cualquier pregunta.",
     closed: "Las reservas para Nochevieja están cerradas. Contáctenos por WhatsApp para cualquier pregunta.",
     whatsappMessage: WA.es,
     errors: {
@@ -351,7 +351,6 @@ export const REVEILLON_COPY: Record<Language, ReveillonCopy> = {
     },
   },
   it: {
-    eyebrow: "Capodanno · 31 dicembre 2026",
     title: "Capodanno sotto le stelle",
     subtitle: "Cena servita al tavolo, spettacolo gnawa e folkloristico, DJ e mangiafuoco nel cuore del deserto di Agafay, a 30 minuti da Marrakech.",
     ctaBook: "Prenota la mia serata",
@@ -429,6 +428,7 @@ export const REVEILLON_COPY: Record<Language, ReveillonCopy> = {
     ],
     finalTitle: "I posti sono limitati",
     finalBody: "Prenota subito il tuo Capodanno nel deserto di Agafay.",
+    notOnSale: "Le prenotazioni online per Capodanno non sono aperte al momento. Scrivici su WhatsApp per essere avvisato o per qualsiasi domanda.",
     closed: "Le prenotazioni per Capodanno sono chiuse. Contattaci su WhatsApp per qualsiasi domanda.",
     whatsappMessage: WA.it,
     errors: {

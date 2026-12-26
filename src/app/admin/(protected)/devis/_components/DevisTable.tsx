@@ -57,7 +57,7 @@ export function DevisTable({ rows, loading, filtered, onRowClick, onNew, onClear
                   <span className="block truncate text-sm font-medium text-gray-900 dark:text-white">{devisClientName(d)}</span>
                   {d.title && <span className="block truncate text-xs text-gray-500 dark:text-white/60">{d.title}</span>}
                   <span className={`block text-xs ${isExpired(d) ? "text-red-600 dark:text-red-400" : "text-gray-500 dark:text-white/60"}`}>
-                    {d.reference} · valable jusqu&apos;au {format(localDay(d.validUntil), "d MMM yyyy", { locale: fr })}
+                    {`${d.reference} · valable jusqu'au ${format(localDay(d.validUntil), "d MMM yyyy", { locale: fr })}`}
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">

@@ -7,7 +7,8 @@ import { pickLocalized, useLanguage } from "@/lib/i18n/context";
 import { TentsBooking, type TentSuite } from "@/components/arabian/TentsBooking";
 import { currentTentOffer, type TentOffer } from "@/lib/tent-offer";
 import Link from "next/link";
-import { isReveillonOpen, reveillonHref } from "@/lib/reveillon";
+import { reveillonHref } from "@/lib/reveillon";
+import { useReveillonOnSale } from "@/components/reveillon/ReveillonSale";
 
 /** Link to the New Year's Eve page: the night of 31 Dec is sold there, not in the form below. */
 const REVEILLON_LINK = {
@@ -60,6 +61,7 @@ export function LesTentesContent({ suites }: { suites: TentSuite[] }) {
   const { language } = useLanguage();
   const hero = HERO_COPY[language];
   const o = OFFER_COPY[language];
+  const reveillonOnSale = useReveillonOnSale();
 
   // The running promotion (e.g. the ad's "from 130 €") with its end date, read from the
   // seasonal rates at view time, so it changes or disappears with the period by itself.
@@ -119,7 +121,7 @@ export function LesTentesContent({ suites }: { suites: TentSuite[] }) {
                 <span>{offerText}</span>
               </p>
             )}
-            {isReveillonOpen() && (
+            {reveillonOnSale && (
               <Link
                 href={reveillonHref(language)}
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-amber hover:bg-amber/90 px-4 py-2.5 text-sm font-semibold text-black transition-colors"
