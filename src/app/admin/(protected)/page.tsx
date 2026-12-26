@@ -5,14 +5,20 @@ import { formatMoney } from "@/lib/money";
 import { DayPlanCard } from "@/components/admin/DayPlanCard";
 import { LeadSourcesCard } from "@/components/admin/LeadSourcesCard";
 
-import { useEffect, useState } from "react";
-import { CalendarCheck, Mail, BedDouble, CheckCircle, Clock, XCircle } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { CalendarCheck, Hourglass, Mail, ReceiptText } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/admin/PageHeader";
+import { statusColors, statusLabel } from "./reservations/_lib/reservation-utils";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 
 interface Stats {
   totalBookings: number;
   pendingBookings: number;
+  toReviewBookings: number;
+  awaitingBookings: number;
   confirmedBookings: number;
   unreadMessages: number;
   totalMessages: number;
@@ -29,28 +35,60 @@ interface Stats {
   error?: string;
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  pending: "En attente",
-  awaiting_payment: "Paiement en attente",
-  payment_review: "Paiement à vérifier",
-  confirmed: "Confirmée",
-  cancelled: "Annulée",
-};
+const box = "bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl";
 
-const statusColors: Record<string, string> = {
-  pending: "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400",
-  awaiting_payment: "bg-orange-500/10 text-orange-600 dark:text-orange-400",
-  payment_review: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
-  confirmed: "bg-green-500/10 text-green-600 dark:text-green-400",
-  cancelled: "bg-red-500/10 text-red-600 dark:text-red-400",
-};
+/** Something that waits for the owner; opens the list already filtered. */
+function TodoCard({ href, label, value, icon: Icon }: { href: string; label: string; value: number; icon: React.ElementType }) {
+  const waiting = value > 0;
+  return (
+    <Link
+      href={href}
+      className={`${box} flex flex-col gap-2 p-4 sm:p-5 transition-colors hover:border-primary ${waiting ? "border-amber-300 dark:border-amber-500/40" : ""}`}
+    >
+      <span className="flex items-start justify-between gap-2 text-sm text-gray-600 dark:text-white/70">
+        {label}
+        <Icon className={`h-4 w-4 shrink-0 ${waiting ? "text-primary" : "text-gray-400"}`} />
+      </span>
+      <span className={`text-3xl font-semibold tabular-nums ${waiting ? "text-gray-900 dark:text-white" : "text-gray-400 dark:text-white/40"}`}>{value}</span>
+    </Link>
+  );
+}
+
+function ListCard({ title, href, link, empty, children }: { title: string; href: string; link: string; empty: string | null; children: React.ReactNode }) {
+  return (
+    <section className={`${box} overflow-hidden`}>
+      <div className="flex items-center justify-between gap-3 border-b border-gray-100 dark:border-white/10 px-5 py-4">
+        <h2 className="text-sm font-semibold text-gray-900 dark:text-white">{title}</h2>
+        <Link href={href} className="text-sm text-amber-700 dark:text-amber-400 hover:underline underline-offset-2">{link}</Link>
+      </div>
+      {empty ? <p className="px-5 py-8 text-center text-sm text-gray-500">{empty}</p> : <div className="divide-y divide-gray-100 dark:divide-white/5">{children}</div>}
+    </section>
+  );
+}
+
+const rowClass = "flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-gray-50 dark:hover:bg-white/[0.03] transition-colors";
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
 
-  useEffect(() => {
-    fetch("/api/admin/stats").then((r) => r.json()).then(setStats);
+  const [failed, setFailed] = useState(false);
+
+  const load = useCallback(() => {
+    setFailed(false);
+    fetch("/api/admin/stats")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then(setStats)
+      .catch(() => setFailed(true));
   }, []);
+  useEffect(() => { load(); }, [load]);
+
+  if (failed) return (
+    <div className="p-4 sm:p-6 lg:p-8 space-y-4">
+      <PageHeader title="Tableau de bord" />
+      <p role="alert" className="text-sm text-red-600 dark:text-red-400">Les données n&apos;ont pas pu être chargées.</p>
+      <Button variant="outline" onClick={load} className="cursor-pointer">Réessayer</Button>
+    </div>
+  );
 
   if (!stats) return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-8">
@@ -93,113 +131,73 @@ export default function AdminDashboardPage() {
     </div>
   );
 
-  const cards = [
-    { label: "Réservations", value: stats.totalBookings, icon: CalendarCheck, sub: `${stats.pendingBookings} en attente` },
-    { label: "Confirmées", value: stats.confirmedBookings, icon: CheckCircle, sub: "réservations confirmées" },
-    { label: "Messages", value: stats.totalMessages, icon: Mail, sub: `${stats.unreadMessages} non lus` },
-    { label: "Hébergements", value: stats.totalSuites, icon: BedDouble, sub: `${stats.totalActivities} activités` },
+  const todo = [
+    { href: "/admin/reservations?status=pending", label: "Réservations à confirmer", value: stats.pendingBookings, icon: CalendarCheck },
+    { href: "/admin/reservations?status=payment_review", label: "Paiements à vérifier", value: stats.toReviewBookings, icon: ReceiptText },
+    { href: "/admin/reservations?status=awaiting_payment", label: "Acomptes attendus", value: stats.awaitingBookings, icon: Hourglass },
+    { href: "/admin/messages", label: "Messages non lus", value: stats.unreadMessages, icon: Mail },
   ];
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white mb-1">Tableau de bord</h1>
-        <p className="text-sm text-gray-400">Bienvenue dans l&apos;espace administration</p>
-      </div>
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+      <PageHeader
+        title="Tableau de bord"
+        description={`${stats.totalBookings} réservations au total, dont ${stats.confirmedBookings} confirmées.`}
+      />
 
       {stats.error && (
-        <div className="bg-yellow-50 dark:bg-yellow-500/10 border border-yellow-200 dark:border-yellow-500/20 text-yellow-700 dark:text-yellow-400 text-sm px-4 py-3 rounded-xl">
-          ⚠ {stats.error} — les données affichées peuvent être incomplètes.
+        <div role="alert" className="bg-yellow-50 dark:bg-yellow-500/10 border border-yellow-200 dark:border-yellow-500/20 text-yellow-800 dark:text-yellow-400 text-sm px-4 py-3 rounded-xl">
+          {stats.error} : les données affichées peuvent être incomplètes.
         </div>
       )}
 
-      {/* Stat cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {cards.map((card) => (
-          <div key={card.label} className="bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl p-5">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs text-gray-400 uppercase tracking-widest">{card.label}</span>
-              <card.icon className="w-4 h-4 text-amber-500 dark:text-amber-400/60" />
-            </div>
-            <div className="text-3xl font-semibold text-gray-900 dark:text-white mb-1">{card.value}</div>
-            <div className="text-xs text-gray-400">{card.sub}</div>
-          </div>
-        ))}
-      </div>
+      <section aria-labelledby="todo" className="space-y-3">
+        <h2 id="todo" className="text-sm font-semibold text-gray-900 dark:text-white">À traiter</h2>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          {todo.map((t) => <TodoCard key={t.label} {...t} />)}
+        </div>
+      </section>
 
-      {/* Tomorrow: what the team prepares */}
       <DayPlanCard />
+
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <ListCard title="Dernières réservations" href="/admin/reservations" link="Toutes" empty={stats.recentBookings.length === 0 ? "Aucune réservation" : null}>
+          {stats.recentBookings.map((b) => (
+            <Link key={b.id} href={`/admin/reservations?id=${b.id}`} className={rowClass}>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium text-gray-900 dark:text-white">{b.firstName} {b.lastName}</span>
+                <span className="block truncate text-xs text-gray-500 dark:text-white/60">
+                  {b.serviceName}{b.itemCount > 1 && ` + ${b.itemCount - 1}`}{b.checkIn ? ` · ${format(localDay(b.checkIn), "d MMM yyyy", { locale: fr })}` : ""}
+                </span>
+              </span>
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                <span className="text-sm font-medium text-gray-900 dark:text-white tabular-nums">{formatMoney(b.totalAmount)} {b.currency}</span>
+                <span className={`rounded-full border px-2 py-0.5 text-xs ${statusColors[b.status] ?? ""}`}>{statusLabel[b.status] ?? b.status}</span>
+              </span>
+            </Link>
+          ))}
+        </ListCard>
+
+        <ListCard title="Derniers messages" href="/admin/messages" link="Tous" empty={stats.recentMessages.length === 0 ? "Aucun message" : null}>
+          {stats.recentMessages.map((m) => (
+            <Link key={m.id} href={`/admin/messages?id=${m.id}`} className={rowClass}>
+              <span className="flex min-w-0 items-center gap-3">
+                <span className={`h-2 w-2 shrink-0 rounded-full ${m.read ? "" : "bg-primary"}`} />
+                <span className="min-w-0">
+                  <span className={`block truncate text-sm ${m.read ? "text-gray-600 dark:text-white/60" : "font-medium text-gray-900 dark:text-white"}`}>
+                    {m.name}{!m.read && <span className="sr-only"> (non lu)</span>}
+                  </span>
+                  <span className="block truncate text-xs text-gray-500 dark:text-white/60">{m.subject}</span>
+                </span>
+              </span>
+              <span className="shrink-0 text-xs text-gray-500">{format(new Date(m.createdAt), "d MMM", { locale: fr })}</span>
+            </Link>
+          ))}
+        </ListCard>
+      </div>
 
       {/* Where the requests come from, counted without cookies */}
       <LeadSourcesCard />
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Recent bookings */}
-        <div className="bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-gray-100 dark:border-white/10">
-            <h2 className="text-sm font-semibold text-gray-900 dark:text-white">Dernières réservations</h2>
-          </div>
-          {stats.recentBookings.length === 0 ? (
-            <p className="px-5 py-8 text-sm text-gray-400 text-center">Aucune réservation</p>
-          ) : (
-            <div className="divide-y divide-gray-100 dark:divide-white/5">
-              {stats.recentBookings.map((b) => (
-                <div key={b.id} className="px-5 py-3.5 flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-sm text-gray-900 dark:text-white truncate flex items-center gap-1.5">
-                      {b.firstName} {b.lastName}
-                      {b.itemCount > 1 && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 font-medium shrink-0">
-                          {b.itemCount} prestations
-                        </span>
-                      )}
-                    </p>
-                    <p className="text-xs text-gray-400 truncate">
-                      {b.serviceName}{b.checkIn ? ` · ${format(localDay(b.checkIn), "d MMM yyyy", { locale: fr })}` : ""}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="text-sm text-amber-600 dark:text-amber-400">{formatMoney(b.totalAmount)} {b.currency}</span>
-                    <span className={`text-[10px] px-2 py-1 rounded-full uppercase tracking-widest ${statusColors[b.status] ?? "bg-gray-100 dark:bg-white/10 text-gray-500 dark:text-white/60"}`}>
-                      {STATUS_LABEL[b.status] ?? b.status}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Recent messages */}
-        <div className="bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-gray-100 dark:border-white/10">
-            <h2 className="text-sm font-semibold text-gray-900 dark:text-white">Derniers messages</h2>
-          </div>
-          {stats.recentMessages.length === 0 ? (
-            <p className="px-5 py-8 text-sm text-gray-400 text-center">Aucun message</p>
-          ) : (
-            <div className="divide-y divide-gray-100 dark:divide-white/5">
-              {stats.recentMessages.map((m) => (
-                <div key={m.id} className="px-5 py-3.5 flex items-center justify-between gap-4">
-                  <div className="min-w-0 flex items-center gap-3">
-                    {!m.read && <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />}
-                    <div className="min-w-0">
-                      <p className={`text-sm truncate ${m.read ? "text-gray-400 dark:text-white/60" : "text-gray-900 dark:text-white"}`}>{m.name}</p>
-                      <p className="text-xs text-gray-400 truncate">{m.subject}</p>
-                    </div>
-                  </div>
-                  <div className="shrink-0 flex items-center gap-2">
-                    {m.read
-                      ? <XCircle className="w-3.5 h-3.5 text-gray-300 dark:text-white/20" />
-                      : <Clock className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400/60" />}
-                    <span className="text-xs text-gray-400">{format(new Date(m.createdAt), "d MMM", { locale: fr })}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
     </div>
   );
 }

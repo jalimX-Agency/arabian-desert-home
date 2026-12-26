@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import { Plus, Loader2 } from "lucide-react";
 import {
@@ -52,6 +53,7 @@ export function NewReservationDialog({ open, onOpenChange, onCreated }: NewReser
   const [notifyClient, setNotifyClient] = useState(true);
   const [items, setItems] = useState<EditableItem[]>([emptyItem("EUR")]);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => { if (open) fetchCatalog(setSuites, setActivities, setDayPasses); }, [open]);
 
@@ -85,6 +87,12 @@ export function NewReservationDialog({ open, onOpenChange, onCreated }: NewReser
     items.length > 0 &&
     items.every(isItemValid);
 
+  const missing =
+    [contact.firstName, contact.lastName].some((v) => v.trim() === "") ? "Indiquez le prénom et le nom du client."
+    : [contact.email, contact.phone].some((v) => v.trim() === "") ? "Indiquez l'email et le téléphone du client."
+    : channel === "" ? "Choisissez d'où vient la réservation (canal)."
+    : "Complétez les prestations : service, dates et personnes.";
+
   function resetForm() {
     setContact({ firstName: "", lastName: "", email: "", phone: "", specialReqs: "" });
     setChannel("");
@@ -97,8 +105,9 @@ export function NewReservationDialog({ open, onOpenChange, onCreated }: NewReser
   async function handleCreate() {
     if (!isValid) return;
     setSaving(true);
+    setError("");
     try {
-      await fetch("/api/admin/reservations", {
+      const res = await fetch("/api/admin/reservations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -112,9 +121,19 @@ export function NewReservationDialog({ open, onOpenChange, onCreated }: NewReser
           items: items.map(itemToPayload),
         }),
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error ?? "La réservation n'a pas pu être créée.");
+        return;
+      }
+      toast.success(`Réservation de ${contact.firstName} ${contact.lastName} créée.`, {
+        description: notifyClient ? "L'email part au client." : undefined,
+      });
       resetForm();
       onCreated();
       onOpenChange(false);
+    } catch {
+      setError("Erreur réseau : la réservation n'a pas été créée. Vos données sont toujours là, réessayez.");
     } finally {
       setSaving(false);
     }
@@ -132,19 +151,19 @@ export function NewReservationDialog({ open, onOpenChange, onCreated }: NewReser
             <p className="text-xs uppercase tracking-widest text-gray-400">Client</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <Label className="text-xs text-gray-400 mb-1 block">Prénom</Label>
+                <Label className="text-xs text-gray-400 mb-1 block">Prénom *</Label>
                 <Input value={contact.firstName} onChange={(e) => setContact((c) => ({ ...c, firstName: e.target.value }))} />
               </div>
               <div>
-                <Label className="text-xs text-gray-400 mb-1 block">Nom</Label>
+                <Label className="text-xs text-gray-400 mb-1 block">Nom *</Label>
                 <Input value={contact.lastName} onChange={(e) => setContact((c) => ({ ...c, lastName: e.target.value }))} />
               </div>
               <div>
-                <Label className="text-xs text-gray-400 mb-1 block">Email</Label>
+                <Label className="text-xs text-gray-400 mb-1 block">Email *</Label>
                 <Input type="email" value={contact.email} onChange={(e) => setContact((c) => ({ ...c, email: e.target.value }))} />
               </div>
               <div>
-                <Label className="text-xs text-gray-400 mb-1 block">Téléphone</Label>
+                <Label className="text-xs text-gray-400 mb-1 block">Téléphone *</Label>
                 <Input value={contact.phone} onChange={(e) => setContact((c) => ({ ...c, phone: e.target.value }))} />
               </div>
               <div>
@@ -226,6 +245,8 @@ export function NewReservationDialog({ open, onOpenChange, onCreated }: NewReser
           </div>
         </div>
 
+        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {!isValid && <p className="text-xs text-gray-500 dark:text-white/60">{missing}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} className="cursor-pointer">Annuler</Button>
           <Button onClick={handleCreate} disabled={!isValid || saving} className="cursor-pointer">

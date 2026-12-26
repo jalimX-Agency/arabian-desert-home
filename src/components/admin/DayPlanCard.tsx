@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { toast } from "sonner";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { BedDouble, Utensils, Coffee, Sparkles, Car, AlertTriangle, FileDown, Loader2, LogIn, LogOut, Home, ChevronDown } from "lucide-react";
@@ -38,7 +40,7 @@ export function DayPlanCard({ defaultOffset = 1, defaultOpen = true }: { default
     setExporting(true);
     try {
       const res = await fetch(`/api/admin/day-plan/pdf?date=${date}`);
-      if (!res.ok) return alert("La génération du PDF a échoué.");
+      if (!res.ok) { toast.error("La génération du PDF a échoué."); return; }
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");
       a.href = url;
@@ -74,7 +76,7 @@ export function DayPlanCard({ defaultOffset = 1, defaultOpen = true }: { default
               key={c.value}
               onClick={() => setDate(c.value)}
               className={`px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors ${
-                date === c.value ? "bg-amber-500 text-white" : "bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-white/70 hover:bg-gray-200 dark:hover:bg-white/15"
+                date === c.value ? "bg-primary text-primary-foreground" : "bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-white/70 hover:bg-gray-200 dark:hover:bg-white/15"
               }`}
             >
               {c.label}
@@ -90,7 +92,7 @@ export function DayPlanCard({ defaultOffset = 1, defaultOpen = true }: { default
           <button
             onClick={exportPdf}
             disabled={exporting || !plan}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-white text-xs font-semibold px-3 py-1.5 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold px-3 py-1.5 disabled:opacity-50 cursor-pointer"
           >
             {exporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" />} PDF
           </button>
@@ -167,10 +169,10 @@ function Guest({ g }: { g: PlanStay | PlanLine }) {
   return (
     <div className="min-w-0">
       <p className="text-sm text-gray-900 dark:text-white truncate">
-        {g.name}
+        <Link href={`/admin/reservations?id=${g.id}`} className="hover:underline underline-offset-2">{g.name}</Link>
         {g.pending && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400">à confirmer</span>}
       </p>
-      <p className="text-[11px] text-gray-400 truncate">{g.ref} · {CHANNEL[g.channel] ?? g.channel}{g.phone ? ` · ${g.phone}` : ""}</p>
+      <p className="text-[11px] text-gray-400 truncate">{g.ref} · {CHANNEL[g.channel] ?? g.channel}{g.phone && <> · <a href={`tel:${g.phone}`} className="hover:underline">{g.phone}</a></>}</p>
       {g.notes && <p className="text-[11px] text-amber-700 dark:text-amber-400 line-clamp-2">{g.notes}</p>}
     </div>
   );

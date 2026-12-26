@@ -121,16 +121,23 @@ export default function DevisPage() {
         onNewDevis={() => { setTemplate(null); setCreating(true); }}
       />
 
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+      {rows.length > 0 && <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         {cards.map((c) => (
           <div key={c.label} className="rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-white/[0.02] p-4">
-            <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-1">{c.label}</p>
+            <p className="text-xs text-gray-500 dark:text-white/60 mb-1">{c.label}</p>
             <p className="text-lg font-semibold text-gray-900 dark:text-white">{c.value}</p>
           </div>
         ))}
-      </div>
+      </div>}
 
-      <DevisTable rows={filtered} loading={loading} onRowClick={setSelected} />
+      <DevisTable
+        rows={filtered}
+        loading={loading}
+        filtered={rows.length > 0}
+        onRowClick={setSelected}
+        onNew={() => { setTemplate(null); setCreating(true); }}
+        onClearFilters={() => { setSearch(""); setStatusFilter("all"); setDateFrom(""); setDateTo(""); }}
+      />
 
       <DevisSheet
         devis={selected}

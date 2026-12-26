@@ -39,7 +39,7 @@ export function TagsInput({ value, onChange, placeholder = "Ajouter…" }: TagsI
       {tags.map((tag, i) => (
         <span
           key={i}
-          className="flex items-center gap-1 bg-amber-500/15 border border-amber-500/30 text-amber-400 text-xs px-2.5 py-1 rounded-full"
+          className="flex items-center gap-1 bg-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-400 text-xs px-2.5 py-1 rounded-full"
         >
           {tag}
           <button

@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { statusColors, statusLabel } from "../reservations/_lib/reservation-utils";
+import { PageHeader } from "@/components/admin/PageHeader";
 import { formatMoney } from "@/lib/money";
 
 interface Row {
   id: string;
+  reservationId: string;
   kind: "soiree" | "tent";
   tent: string | null;
   name: string;
@@ -91,11 +93,8 @@ export default function ReveillonAdminPage() {
   ];
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-5xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">Réveillon 31 décembre</h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Places de la soirée, vente en ligne et réservations de la nuit.</p>
-      </div>
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+      <PageHeader title="Réveillon 31 décembre" description="Places de la soirée, vente en ligne et réservations de la nuit." />
 
       <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {stats.map((s) => (
@@ -118,14 +117,14 @@ export default function ReveillonAdminPage() {
           <p className="text-xs text-gray-400 mt-1.5">Les personnes qui dorment sous la tente ne sont pas comptées dans ces places.</p>
         </div>
         <label className="flex items-start gap-3 cursor-pointer">
-          <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} className="mt-0.5 h-5 w-5 accent-amber-500" />
+          <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} className="mt-0.5 h-5 w-5 accent-primary" />
           <span>
             <span className="block text-sm font-medium text-gray-900 dark:text-white">Vente de la soirée ouverte</span>
             <span className="block text-xs text-gray-400">Décochez pour afficher « complet » sur le site.</span>
           </span>
         </label>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={saving} className="min-h-11 bg-amber-500 hover:bg-amber-400 text-white font-semibold px-6 rounded-lg text-sm transition-colors cursor-pointer disabled:opacity-50">
+          <button type="submit" disabled={saving} className="min-h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-6 rounded-lg text-sm transition-colors cursor-pointer disabled:opacity-50">
             {saving ? "Enregistrement…" : "Enregistrer"}
           </button>
           {message && <p role="status" className={`text-sm ${message.ok ? "text-green-600 dark:text-green-400" : "text-red-500"}`}>{message.text}</p>}
@@ -141,7 +140,7 @@ export default function ReveillonAdminPage() {
           {data.tents.map((t) => (
             <li key={t.suiteId} className="flex flex-wrap justify-between gap-2 py-2.5 text-sm">
               <span>{t.name}</span>
-              <span className="text-gray-500 dark:text-gray-400 tabular-nums">{formatMoney(t.priceEur)} € ·{t.left > 0 ? `${t.left} libre${t.left > 1 ? "s" : ""}` : "complet"}</span>
+              <span className="text-gray-500 dark:text-gray-400 tabular-nums">{formatMoney(t.priceEur)} € · {t.left > 0 ? `${t.left} libre${t.left > 1 ? "s" : ""}` : "complet"}</span>
             </li>
           ))}
         </ul>
@@ -167,7 +166,7 @@ function List({ title, rows, empty }: { title: string; rows: Row[]; empty: strin
           {rows.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-sm">
               <div className="min-w-0 flex-1 basis-48">
-                <p className="font-medium text-gray-900 dark:text-white break-words">{r.name}</p>
+                <Link href={`/admin/reservations?id=${r.reservationId}`} className="font-medium text-gray-900 dark:text-white break-words hover:underline underline-offset-2">{r.name}</Link>
                 <p className="text-xs text-gray-400">
                   {r.phone && <a href={`tel:${r.phone}`} className="hover:underline">{r.phone}</a>}
                   {r.tent && ` · ${r.quantity > 1 ? `${r.quantity} × ` : ""}${r.tent}`}

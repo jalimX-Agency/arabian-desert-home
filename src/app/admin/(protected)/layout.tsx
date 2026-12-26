@@ -2,6 +2,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { AdminNav } from "@/components/admin/AdminNav";
+import { Toaster } from "@/components/ui/sonner";
+
 export const metadata = { title: "Admin — Arabian Desert Home" };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -16,6 +18,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <main className="flex-1 min-w-0 overflow-auto pt-14 lg:pt-0">
         {children}
       </main>
+      <Toaster position="top-center" closeButton richColors />
     </div>
   );
 }

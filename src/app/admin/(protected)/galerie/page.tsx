@@ -34,6 +34,7 @@ export default function GaleriePage() {
           label: "Catégorie",
           type: "select",
           options: ["general", "tentes", "piscine", "restaurant", "activites", "evenements"],
+          optionLabels: { general: "Général", tentes: "Tentes", piscine: "Piscine", restaurant: "Restaurant", activites: "Activités", evenements: "Événements" },
         },
         { key: "order", label: "Ordre", type: "number" },
         { key: "featured", label: "Vedette", type: "checkbox" },

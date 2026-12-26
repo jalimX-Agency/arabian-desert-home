@@ -30,7 +30,7 @@ export function PhoneAgenda({ data, rows, today, onEdit, onOpenBooking }: Props)
       key={key}
       type="button"
       onClick={() => { setPicked(key); setRange(null); }}
-      className={`shrink-0 min-h-[40px] rounded-full px-3.5 text-sm font-medium ${current === key ? "bg-amber-500 text-white" : "bg-gray-100 dark:bg-white/10"}`}
+      className={`shrink-0 min-h-[40px] rounded-full px-3.5 text-sm font-medium ${current === key ? "bg-primary text-primary-foreground" : "bg-gray-100 dark:bg-white/10"}`}
     >
       {name}
     </button>
@@ -55,7 +55,7 @@ export function PhoneAgenda({ data, rows, today, onEdit, onOpenBooking }: Props)
                 type="button"
                 disabled={!row}
                 onClick={() => setRange((r) => (!r || r.a !== r.b ? { a: d, b: d } : { a: r.a, b: d }))}
-                className={`w-12 shrink-0 self-start min-h-[44px] rounded-lg py-1 text-center leading-tight ${day === today ? "bg-amber-500 text-white" : "bg-gray-100 dark:bg-white/10"}`}
+                className={`w-12 shrink-0 self-start min-h-[44px] rounded-lg py-1 text-center leading-tight ${day === today ? "bg-primary text-primary-foreground" : "bg-gray-100 dark:bg-white/10"}`}
               >
                 <span className="block text-[11px] capitalize">{dayLabel(day, "EEE")}</span>
                 <span className="block text-base font-semibold">{dayLabel(day, "d")}</span>
@@ -85,7 +85,7 @@ export function PhoneAgenda({ data, rows, today, onEdit, onOpenBooking }: Props)
         <div className="sticky bottom-3 flex items-center gap-2 rounded-2xl bg-gray-900 text-white p-2 pl-4 shadow-xl">
           <p className="flex-1 min-w-0 truncate text-sm">{high - low + 1} jour{high > low ? "s" : ""} · {row.name}</p>
           <button type="button" onClick={() => setRange(null)} className="min-h-[40px] px-3 text-sm">Annuler</button>
-          <button type="button" onClick={() => { onEdit(index, low, high); setRange(null); }} className="min-h-[40px] rounded-xl bg-amber-500 px-4 text-sm font-semibold">Modifier</button>
+          <button type="button" onClick={() => { onEdit(index, low, high); setRange(null); }} className="min-h-[40px] rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground cursor-pointer">Modifier</button>
         </div>
       )}
     </div>

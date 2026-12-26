@@ -93,7 +93,7 @@ export function ReservationCalendar({ bookings, groups, onSelect }: ReservationC
               <p
                 className={`text-xs mb-1 ${
                   isToday(day)
-                    ? "inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-500 text-white font-semibold"
+                    ? "inline-flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground font-semibold"
                     : inMonth
                     ? "text-gray-500 dark:text-white/60"
                     : "text-gray-300 dark:text-white/20"

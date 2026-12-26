@@ -11,6 +11,8 @@ import { realContact, refOf, type TableBooking } from "@/lib/reservations-table-
  */
 
 export interface PlanGuest {
+  /** Reservation id: opens it in the admin. */
+  id: string;
   ref: string;
   name: string;
   phone: string | null;
@@ -62,6 +64,7 @@ type PlanBooking = TableBooking;
 function guestOf(b: PlanBooking): PlanGuest {
   const name = [realContact(b.firstName), realContact(b.lastName)].filter(Boolean).join(" ") || "—";
   return {
+    id: b.reservation?.id ?? b.id,
     ref: refOf(b),
     name,
     phone: realContact(b.phone),

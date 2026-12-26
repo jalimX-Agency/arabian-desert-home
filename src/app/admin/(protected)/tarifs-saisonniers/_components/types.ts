@@ -25,7 +25,7 @@ export const isWeekend = (iso: string) => [0, 6].includes(parseISODay(iso)!.getD
 
 export const STATUS_STYLE: Record<string, { label: string; className: string }> = {
   pending: { label: "En attente", className: "bg-amber-400 text-amber-950" },
-  awaiting_payment: { label: "Paiement attendu", className: "bg-orange-500 text-white" },
+  awaiting_payment: { label: "Acompte attendu", className: "bg-orange-500 text-white" },
   payment_review: { label: "Paiement à vérifier", className: "bg-violet-600 text-white" },
   confirmed: { label: "Confirmée", className: "bg-green-600 text-white" },
 };

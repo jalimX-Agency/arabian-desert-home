@@ -33,34 +33,39 @@ export default function AdminLoginPage() {
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           <h1 className="text-2xl font-semibold text-white mb-1">Arabian Desert Home</h1>
-          <p className="text-sm text-white/40">Espace Administration</p>
+          <p className="text-sm text-white/60">Espace Administration</p>
         </div>
 
         <form onSubmit={handleSubmit} className="bg-white/5 border border-white/10 rounded-2xl p-8 space-y-5">
           <div>
-            <label className="block text-xs text-white/50 uppercase tracking-widest mb-2">Email</label>
+            <label htmlFor="email" className="block text-sm text-white/70 mb-2">Email</label>
             <input
+              id="email"
+              autoComplete="username"
+              autoFocus
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none focus:border-amber-500/50"
+              className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-3 text-base text-white placeholder:text-white/20 focus:outline-none focus:border-amber-500/50"
               placeholder="admin@example.com"
             />
           </div>
           <div>
-            <label className="block text-xs text-white/50 uppercase tracking-widest mb-2">Mot de passe</label>
+            <label htmlFor="password" className="block text-sm text-white/70 mb-2">Mot de passe</label>
             <input
+              id="password"
+              autoComplete="current-password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none focus:border-amber-500/50"
+              className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-3 text-base text-white placeholder:text-white/20 focus:outline-none focus:border-amber-500/50"
               placeholder="••••••••"
             />
           </div>
 
-          {error && <p className="text-red-400 text-sm">{error}</p>}
+          {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
 
           <button
             type="submit"

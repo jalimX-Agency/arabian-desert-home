@@ -52,6 +52,8 @@ export async function GET() {
           suite: { select: { name: true } },
           activity: { select: { name: true } },
           dayPass: { select: { name: true } },
+          label: true,
+          reservation: { select: { totalAmount: true } },
         },
       }),
       db.contactMessage.findMany({
@@ -72,12 +74,16 @@ export async function GET() {
     const reservations = Array.from(groups.values());
 
     const totalBookings = reservations.length;
-    const pendingBookings = reservations.filter((r) => r[0].status === "pending").length;
-    const confirmedBookings = reservations.filter((r) => r[0].status === "confirmed").length;
+    const inStatus = (status: string) => reservations.filter((r) => r.some((b) => b.status === status)).length;
+    const pendingBookings = inStatus("pending");
+    const toReviewBookings = inStatus("payment_review");
+    const awaitingBookings = inStatus("awaiting_payment");
+    const confirmedBookings = inStatus("confirmed");
 
-    const recentBookings = reservations.slice(0, 10).map((items) => {
-      const primary = items[0];
-      const totalAmount = items.reduce((sum, b) => sum + b.totalAmount, 0);
+    const recentBookings = reservations.slice(0, 6).map((items) => {
+      const primary = items.find((b) => b.serviceType === "suite") ?? items.find((b) => b.serviceType !== "custom") ?? items[0];
+      // The reservation total already takes a discount off.
+      const totalAmount = primary.reservation?.totalAmount ?? items.reduce((sum, b) => sum + b.totalAmount, 0);
       return {
         id: primary.reservationId ?? primary.id,
         firstName: primary.firstName,
@@ -94,6 +100,8 @@ export async function GET() {
     return NextResponse.json({
       totalBookings,
       pendingBookings,
+      toReviewBookings,
+      awaitingBookings,
       confirmedBookings,
       unreadMessages,
       totalMessages,
@@ -106,6 +114,8 @@ export async function GET() {
     return NextResponse.json({
       totalBookings: 0,
       pendingBookings: 0,
+      toReviewBookings: 0,
+      awaitingBookings: 0,
       confirmedBookings: 0,
       unreadMessages: 0,
       totalMessages: 0,

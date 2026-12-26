@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useMemo, useState } from "react";
 import { formatMoney, sumMoney } from "@/lib/money";
 import { format } from "date-fns";
 import { fr, enUS, es } from "date-fns/locale";
@@ -33,7 +33,9 @@ import {
 } from "../_lib/devis-utils";
 import { DevisItemCard } from "./DevisItemCard";
 import { DevisPreview } from "./DevisPreview";
-import { ConfirmDialog } from "../../reservations/_components/ConfirmDialog";
+import { toast } from "sonner";
+import { whatsappNumber } from "@/lib/whatsapp-link";
+import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
 
 const SITE_URL = "https://www.arabiandeserthome.ma";
 
@@ -65,14 +67,6 @@ const WA_COPY = {
   es: (n: string, ref: string, total: string, until: string, link: string) =>
     `Hola ${n},\nAquí está su presupuesto ${ref} de Arabian Desert Home: ${total}, válido hasta el ${until}.\nPuede consultarlo y aceptarlo aquí: ${link}`,
 } as const;
-
-/** Digits only, international form. A Moroccan 0X… number becomes 212X… */
-function whatsappNumber(phone: string): string {
-  let digits = phone.replace(/\D/g, "");
-  if (digits.startsWith("00")) digits = digits.slice(2);
-  else if (digits.startsWith("0") && digits.length === 10) digits = `212${digits.slice(1)}`;
-  return digits;
-}
 
 function toDateInput(iso: string): string {
   return format(new Date(iso), "yyyy-MM-dd");
@@ -118,6 +112,9 @@ export function DevisSheet({ devis, creating, template, defaults, onOpenChange, 
   const [items, setItems] = useState<EditableDevisItem[]>([]);
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState<null | "send" | "convert" | "status" | "delete" | "pdf" | "whatsapp">(null);
+  /** Something was typed or added since the last save. */
+  const dirty = useRef(false);
+  const [confirmClose, setConfirmClose] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [notifyOnConvert, setNotifyOnConvert] = useState(false);
@@ -128,6 +125,7 @@ export function DevisSheet({ devis, creating, template, defaults, onOpenChange, 
   useEffect(() => { fetchCatalog(setSuites, setActivities, setDayPasses); }, []);
 
   useEffect(() => {
+    dirty.current = false;
     setError(null);
     if (devis) {
       setForm({
@@ -203,6 +201,7 @@ export function DevisSheet({ devis, creating, template, defaults, onOpenChange, 
   }
 
   function addItem(kind: "catalog" | "custom", serviceType: ServiceType = "suite", label = "") {
+    dirty.current = true;
     setItems((p) => [...p, { ...emptyDevisItem(form.currency, kind, serviceType), label }]);
   }
 
@@ -231,6 +230,8 @@ export function DevisSheet({ devis, creating, template, defaults, onOpenChange, 
       return null;
     }
     const id: string = devis ? devis.id : data.devis?.id;
+    dirty.current = false;
+    if (close) toast.success(devis ? "Devis enregistré." : "Devis créé : vous pouvez l'envoyer.");
     if (close && devis) {
       onSaved();
       onOpenChange(false);
@@ -261,6 +262,7 @@ export function DevisSheet({ devis, creating, template, defaults, onOpenChange, 
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
+      toast.success(kind === "send" ? "Devis envoyé au client." : kind === "convert" ? "Réservation créée." : "Devis supprimé.");
       onSaved();
       if (kind === "convert" && Array.isArray(data.priceDrift) && data.priceDrift.length > 0) {
         setError(
@@ -364,8 +366,8 @@ export function DevisSheet({ devis, creating, template, defaults, onOpenChange, 
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-2xl overflow-y-auto">
+    <Sheet open={open} onOpenChange={(o) => (!o && dirty.current && !locked ? setConfirmClose(true) : onOpenChange(o))}>
+      <SheetContent side="right" onInputCapture={() => { dirty.current = true; }} className="w-full sm:max-w-2xl overflow-y-auto">
         <SheetHeader>
           <div className="flex items-center justify-between gap-3 pr-8">
             <SheetTitle>{devis ? devis.reference : template ? "Nouveau devis (copie)" : "Nouveau devis"}</SheetTitle>
@@ -677,6 +679,16 @@ export function DevisSheet({ devis, creating, template, defaults, onOpenChange, 
         </p>
       </SheetContent>
 
+      <ConfirmDialog
+        open={confirmClose}
+        onOpenChange={setConfirmClose}
+        title="Quitter sans enregistrer ?"
+        description="Ce que vous avez saisi dans ce devis sera perdu."
+        confirmLabel="Quitter sans enregistrer"
+        cancelLabel="Continuer"
+        destructive
+        onConfirm={() => { dirty.current = false; onOpenChange(false); }}
+      />
       <ConfirmDialog
         open={confirm !== null}
         onOpenChange={(o) => !o && setConfirm(null)}
