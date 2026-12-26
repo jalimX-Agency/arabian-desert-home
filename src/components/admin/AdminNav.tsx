@@ -15,15 +15,16 @@ import {
 type BadgeKey = "reservations" | "messages";
 interface NavLink { href: string; label: string; icon: React.ElementType; exact?: boolean; badge?: BadgeKey }
 
-/** Daily work first, then what the site sells, then its content. */
+/** Daily work first (a quote sits next to the bookings it becomes), then what the site sells, then its content. */
 const groups: { title?: string; links: NavLink[] }[] = [
   {
+    title: "Au quotidien",
     links: [
       { href: "/admin", label: "Tableau de bord", icon: LayoutDashboard, exact: true },
       { href: "/admin/reservations", label: "Réservations", icon: CalendarCheck, badge: "reservations" },
       { href: "/admin/tarifs-saisonniers", label: "Calendrier & tarifs", icon: CalendarDays },
-      { href: "/admin/messages", label: "Messages", icon: Mail, badge: "messages" },
       { href: "/admin/devis", label: "Devis", icon: FileText },
+      { href: "/admin/messages", label: "Messages", icon: Mail, badge: "messages" },
       { href: "/admin/reveillon", label: "Réveillon", icon: PartyPopper },
     ],
   },
@@ -34,7 +35,7 @@ const groups: { title?: string; links: NavLink[] }[] = [
       { href: "/admin/activites", label: "Activités", icon: Zap },
       { href: "/admin/day-pass", label: "Day Pass", icon: Sun },
       { href: "/admin/transport", label: "Transport", icon: Car },
-      { href: "/admin/restaurant", label: "Restaurant", icon: UtensilsCrossed },
+      { href: "/admin/restaurant", label: "Restaurant & lieux", icon: UtensilsCrossed },
     ],
   },
   {

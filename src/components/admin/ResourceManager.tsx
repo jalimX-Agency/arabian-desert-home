@@ -201,15 +201,17 @@ export function ResourceManager({ title, description, apiPath, fields, columns, 
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }).catch(() => null);
-    setSaving(false);
     if (!res?.ok) {
+      setSaving(false);
       const data = await res?.json().catch(() => null);
       setError(data?.error ?? (res ? "L'enregistrement a échoué." : "Erreur réseau : réessayez."));
       return;
     }
     toast.success(modal === "edit" ? "Modifications enregistrées." : "Élément ajouté.");
-    setModal(null);
+    // Refresh first: reopening the item at once must not show, and save back, its old values.
     await load();
+    setSaving(false);
+    setModal(null);
   }
 
   async function handleDelete(item: Row) {
@@ -337,7 +339,7 @@ export function ResourceManager({ title, description, apiPath, fields, columns, 
       <Dialog open={modal !== null} onOpenChange={(o) => !o && requestClose()}>
         <DialogContent className="flex max-h-[92dvh] flex-col gap-0 p-0 sm:max-w-2xl">
           <DialogHeader className="border-b border-gray-200 dark:border-gray-800 px-6 py-4 pr-12 text-left">
-            <DialogTitle className="truncate">{modal === "edit" && editing ? nameOf(editing) : `Ajouter — ${title}`}</DialogTitle>
+            <DialogTitle className="truncate leading-normal">{modal === "edit" && editing ? nameOf(editing) : `Ajouter — ${title}`}</DialogTitle>
             <DialogDescription className="sr-only">Formulaire {title}</DialogDescription>
           </DialogHeader>
 

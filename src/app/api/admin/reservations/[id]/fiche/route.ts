@@ -32,7 +32,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     : await db.booking.findMany({ where: { id }, include });
 
   if (items.length === 0) {
-    return NextResponse.json({ error: "Reservation not found" }, { status: 404 });
+    return NextResponse.json({ error: "Réservation introuvable." }, { status: 404 });
   }
 
   const discount = stored?.discount ?? 0;
