@@ -19,6 +19,7 @@ export async function soireeSeatsTaken(year: number): Promise<number> {
 
 /** What can still be booked for the night of 31 Dec of a year (the running one by default): soirée seats, tents left with their price, transport. */
 export async function getReveillonOffer(year = reveillonYear()): Promise<ReveillonOffer> {
+  const asOf = Date.now();
   const night = calendarDay(reveillonNight(year));
   const [suites, taken, transport, { settings }] = await Promise.all([
     db.suite.findMany({ orderBy: { order: "asc" }, include: { seasonalPrices: true } }),
@@ -33,6 +34,7 @@ export async function getReveillonOffer(year = reveillonYear()): Promise<Reveill
 
   return {
     year,
+    asOf,
     soiree: { priceEur: settings.priceEur, childPercent: SOIREE_CHILD_PERCENT, seats: settings.seats, seatsLeft: settings.soireeOpen ? Math.max(0, settings.seats - taken) : 0 },
     tents: suites.map((s) => ({
       suiteId: s.id,
