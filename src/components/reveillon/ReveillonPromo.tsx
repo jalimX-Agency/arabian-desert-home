@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Sparkles, X } from "lucide-react";
 import { isPrivatePath, languageFromPath, type SiteLanguage } from "@/lib/analytics";
-import { REVEILLON_PATH, isReveillonOpen } from "@/lib/reveillon";
+import { REVEILLON_PATH } from "@/lib/reveillon";
+import { useReveillonOnSale } from "./ReveillonSale";
 
 const COPY: Record<SiteLanguage, { title: string; sub: string; close: string }> = {
   fr: { title: "Réveillon sous les étoiles", sub: "31 décembre · Places limitées", close: "Fermer" },
@@ -18,17 +19,18 @@ const DISMISS_KEY = "adh-reveillon-promo-closed";
 /** Small floating card on the public pages pointing to the New Year's Eve page, until the night starts. */
 export function ReveillonPromo() {
   const pathname = usePathname();
+  const onSale = useReveillonOnSale();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     let closed = false;
     try { closed = sessionStorage.getItem(DISMISS_KEY) === "1"; } catch { /* storage blocked: show it */ }
     // Shown after a moment so it never competes with the first paint of the page.
-    const t = setTimeout(() => setVisible(!closed && isReveillonOpen()), 2500);
+    const t = setTimeout(() => setVisible(!closed), 2500);
     return () => clearTimeout(t);
   }, []);
 
-  if (!visible || isPrivatePath(pathname) || pathname?.includes(REVEILLON_PATH) || pathname?.includes("reservez-votre-sejour")) return null;
+  if (!visible || !onSale || isPrivatePath(pathname) || pathname?.includes(REVEILLON_PATH) || pathname?.includes("reservez-votre-sejour")) return null;
 
   const lang = languageFromPath(pathname);
   const c = COPY[lang];

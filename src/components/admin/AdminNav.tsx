@@ -8,7 +8,7 @@ import { useTheme } from "next-themes";
 import { onAdminCountsRefresh, type AdminCounts } from "@/lib/admin-counts";
 import {
   LayoutDashboard, BedDouble, Zap, Sun, UtensilsCrossed,
-  MessageSquareQuote, CalendarCheck, Mail, Settings, LogOut, Images, Moon, BookOpen, CalendarDays, FileText, Car,
+  MessageSquareQuote, CalendarCheck, Mail, Settings, LogOut, Images, Moon, BookOpen, CalendarDays, FileText,
   Menu, X, PartyPopper,
 } from "lucide-react";
 
@@ -25,7 +25,6 @@ const groups: { title?: string; links: NavLink[] }[] = [
       { href: "/admin/tarifs-saisonniers", label: "Calendrier & tarifs", icon: CalendarDays },
       { href: "/admin/devis", label: "Devis", icon: FileText },
       { href: "/admin/messages", label: "Messages", icon: Mail, badge: "messages" },
-      { href: "/admin/reveillon", label: "Réveillon", icon: PartyPopper },
     ],
   },
   {
@@ -34,8 +33,8 @@ const groups: { title?: string; links: NavLink[] }[] = [
       { href: "/admin/hebergements", label: "Hébergements", icon: BedDouble },
       { href: "/admin/activites", label: "Activités", icon: Zap },
       { href: "/admin/day-pass", label: "Day Pass", icon: Sun },
-      { href: "/admin/transport", label: "Transport", icon: Car },
       { href: "/admin/restaurant", label: "Restaurant & lieux", icon: UtensilsCrossed },
+      { href: "/admin/reveillon", label: "Réveillon", icon: PartyPopper },
     ],
   },
   {

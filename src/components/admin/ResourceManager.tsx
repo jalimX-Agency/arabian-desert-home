@@ -40,6 +40,8 @@ interface ResourceManagerProps {
   fields: Field[];
   columns: { key: string; label: string; render?: (val: unknown, row: Record<string, unknown>) => React.ReactNode }[];
   tabs?: Tab[];
+  /** Shown inside a page that brings its own title and margins. */
+  embedded?: boolean;
 }
 
 /** Lists longer than this get a search box. */
@@ -126,7 +128,7 @@ function FieldInput({ field, id, value, invalid, onChange }: {
   }
 }
 
-export function ResourceManager({ title, description, apiPath, fields, columns, tabs }: ResourceManagerProps) {
+export function ResourceManager({ title, description, apiPath, fields, columns, tabs, embedded }: ResourceManagerProps) {
   const uid = useId();
   const [items, setItems] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
@@ -255,8 +257,8 @@ export function ResourceManager({ title, description, apiPath, fields, columns, 
   const box = "bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl";
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6">
-      <PageHeader title={title} description={description}>
+    <div className={embedded ? "space-y-6" : "p-4 sm:p-6 lg:p-8 space-y-6"}>
+      <PageHeader section={embedded} title={title} description={description}>
         <Button onClick={openCreate} className="cursor-pointer"><Plus className="w-4 h-4" /> Ajouter</Button>
       </PageHeader>
 

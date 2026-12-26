@@ -222,7 +222,7 @@ function ReviewRequestRow({ group, onSent }: { group: ReservationGroup; onSent: 
       )}
       {OTA_CHANNELS.includes(channel) && (
         <p className="text-[11px] text-amber-700 dark:text-amber-400">
-          Réservation {channelLabel[channel] ?? channel} : l&apos;email est souvent une adresse relais de la plateforme, qui interdit de rediriger ses clients vers d&apos;autres avis.
+          {`Réservation ${channelLabel[channel] ?? channel} : l'email est souvent une adresse relais de la plateforme, qui interdit de rediriger ses clients vers d'autres avis.`}
         </p>
       )}
 
@@ -613,7 +613,7 @@ export function ReservationDetailSheet({
             </label>
           ) : (
             <p className="text-xs text-gray-600 dark:text-white/60">
-              Le statut « {statusLabel[primary.status] ?? primary.status} » ne change pas. Aucun email n&apos;est envoyé.
+              {`Le statut « ${statusLabel[primary.status] ?? primary.status} » ne change pas. Aucun email n'est envoyé.`}
             </p>
           )}
         </SheetFooter>

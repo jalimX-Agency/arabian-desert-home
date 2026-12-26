@@ -1,10 +1,21 @@
 /**
- * New Year's Eve 2026 ("Réveillon sous les étoiles", 31 Dec): shared constants, safe for the
- * browser. The tent packages are priced by the one-night seasonal window on 31 Dec (admin
- * calendar), the soirée-only seats here. Prices are in EUR (shown first), MAD is indicative.
+ * New Year's Eve ("Réveillon sous les étoiles", 31 Dec), every year: shared rules, safe for the
+ * browser. The page always shows the edition of the running year; seats, prices and whether it is
+ * on sale are set per year from /admin/reveillon (lib/reveillon-settings). The tent packages are
+ * priced by a one-night seasonal window on 31 Dec. Prices are in EUR, MAD is indicative.
  */
-export const REVEILLON_DATE = "2026-12-31";
-export const REVEILLON_CHECKOUT = "2027-01-01";
+
+/** First edition sold on the site. */
+export const FIRST_REVEILLON_YEAR = 2026;
+
+/** The edition on show: the running year in Marrakech (UTC+1). The next one takes over on 1 January. */
+export function reveillonYear(now = Date.now()): number {
+  return new Date(now + 3_600_000).getUTCFullYear();
+}
+/** The night itself, as "YYYY-MM-DD". */
+export const reveillonNight = (year: number) => `${year}-12-31`;
+export const reveillonCheckout = (year: number) => `${year + 1}-01-01`;
+
 export const REVEILLON_PATH = "/reveillon-31-decembre";
 
 /** Default seats for the soirée alone (guests who do not sleep at the camp); the admin can
@@ -19,8 +30,10 @@ export const SOIREE_LABEL = "Réveillon 31 décembre — Soirée (dîner, animat
 /** Label of the one-night seasonal window that prices the tents on 31 Dec. */
 export const REVEILLON_SEASON_LABEL = "Réveillon 31 déc (soirée incluse)";
 
-/** The promotion (floating badge, page CTA) stops once the night has started in Marrakech. */
-export const REVEILLON_END_MS = Date.UTC(2026, 11, 31, 16, 0); // 17h00 Marrakech (UTC+1)
+/** Bookings and promotion stop once the night has started: 17h00 in Marrakech (UTC+1). */
+const salesEndMs = (year: number) => Date.UTC(year, 11, 31, 16, 0);
+/** Midnight in Marrakech, for the countdown. */
+export const reveillonMidnightMs = (year: number) => Date.UTC(year, 11, 31, 23, 0);
 
 /** Ready-to-send WhatsApp message about the night, per site language. */
 export const REVEILLON_WHATSAPP_MESSAGE: Record<"fr" | "en" | "es" | "it", string> = {
@@ -36,8 +49,9 @@ export function eurToMad(eur: number): number {
   return Math.round((eur * MAD_PER_EUR) / 100) * 100;
 }
 
-export function isReveillonOpen(now = Date.now()): boolean {
-  return now < REVEILLON_END_MS;
+/** False from the evening of the 31st until the new year begins. */
+export function isBeforeReveillon(now = Date.now()): boolean {
+  return now < salesEndMs(reveillonYear(now));
 }
 
 export interface ReveillonTent {
@@ -56,25 +70,30 @@ export interface ReveillonTent {
 }
 
 export interface ReveillonOffer {
+  year: number;
   soiree: { priceEur: number; childPercent: number; seats: number; seatsLeft: number };
   tents: ReveillonTent[];
   transport: { id: string; name: string; priceEur: number } | null;
+  /** On sale right now. */
   open: boolean;
+  /** Not opened (or paused) by the admin while the night is still ahead: prices are not shown. */
+  notOnSale: boolean;
 }
 
 /**
- * The night of 31 Dec is sold only from the New Year's Eve page. A stay "touches" it when it
+ * This year's night of 31 Dec is sold only from the New Year's Eve page. A stay "touches" it when it
  * includes that night (check-in on or before the 31st, check-out after it); checking out on the
  * 31st is fine. Anything dated the 31st (activity, day pass, transfer) touches it too.
  * Days are calendar days as "YYYY-MM-DD", so plain string comparison is enough.
  */
 export function stayTouchesReveillon(checkIn?: string | null, checkOut?: string | null): boolean {
-  if (!checkIn || !checkOut || !isReveillonOpen()) return false;
-  return checkIn.slice(0, 10) <= REVEILLON_DATE && checkOut.slice(0, 10) > REVEILLON_DATE;
+  if (!checkIn || !checkOut || !isBeforeReveillon()) return false;
+  const night = reveillonNight(reveillonYear());
+  return checkIn.slice(0, 10) <= night && checkOut.slice(0, 10) > night;
 }
 
 export function dayIsReveillon(date?: string | null): boolean {
-  return !!date && isReveillonOpen() && date.slice(0, 10) === REVEILLON_DATE;
+  return !!date && isBeforeReveillon() && date.slice(0, 10) === reveillonNight(reveillonYear());
 }
 
 /** The New Year's Eve page in the visitor's language. */
@@ -105,11 +124,10 @@ export function withReveillonPackage(experiences: string | null | undefined, on:
   return next.length ? next.join(" · ") : null;
 }
 
-/** A stay that includes the night of 31 Dec 2026, its price covering the soirée. Unlike
- *  stayTouchesReveillon, this stays true after the event: documents must keep saying it. */
+/** A stay that includes the night of 31 Dec of any year. Unlike stayTouchesReveillon, this stays true after the event: documents must keep saying it. */
 export function stayIncludesReveillonNight(checkIn: DayLike, checkOut: DayLike): boolean {
   const a = dayOf(checkIn), b = dayOf(checkOut);
-  return !!a && !!b && a <= REVEILLON_DATE && b > REVEILLON_DATE;
+  return !!a && !!b && b > reveillonNight(Number(a.slice(0, 4)));
 }
 
 const LINE_COPY: Record<Lang4, {

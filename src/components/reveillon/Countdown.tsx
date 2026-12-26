@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { reveillonMidnightMs } from "@/lib/reveillon";
 
-/** Midnight on 1 January 2027 in Marrakech (UTC+1). */
-const MIDNIGHT = Date.UTC(2026, 11, 31, 23, 0);
 
 function parts(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -11,10 +10,12 @@ function parts(ms: number) {
 }
 
 /** Live countdown to midnight, rendered only in the browser so the cached page never shows a stale time. */
-export function Countdown({ labels, className = "" }: {
+export function Countdown({ year, labels, className = "" }: {
+  year: number;
   labels: { title: string; days: string; hours: string; minutes: string; seconds: string; done: string };
   className?: string;
 }) {
+  const midnight = reveillonMidnightMs(year);
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -23,8 +24,8 @@ export function Countdown({ labels, className = "" }: {
     return () => clearInterval(id);
   }, []);
 
-  if (now !== null && now >= MIDNIGHT) return <p className={`font-mono text-[#f0cf8a] ${className}`}>{labels.done}</p>;
-  const t = now === null ? null : parts(MIDNIGHT - now);
+  if (now !== null && now >= midnight) return <p className={`font-mono text-[#f0cf8a] ${className}`}>{labels.done.replace("{next}", String(year + 1))}</p>;
+  const t = now === null ? null : parts(midnight - now);
   const cells = [
     { v: t?.d, l: labels.days },
     { v: t?.h, l: labels.hours },

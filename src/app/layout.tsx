@@ -11,6 +11,8 @@ import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
 import { CookieBanner } from "@/components/analytics/CookieBanner";
 import { WhatsAppButton } from "@/components/analytics/WhatsAppButton";
 import { ReveillonPromo } from "@/components/reveillon/ReveillonPromo";
+import { ReveillonSaleProvider } from "@/components/reveillon/ReveillonSale";
+import { getReveillonSaleYears } from "@/lib/reveillon-settings";
 import { earlyTagScript } from "@/lib/analytics";
 
 const cinzel = Cinzel({
@@ -99,7 +101,7 @@ export const metadata: Metadata = {
   alternates: frAlternates("/"),
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
@@ -111,6 +113,9 @@ export default function RootLayout({
   // es/layout.tsx, it/layout.tsx), and bare French routes get their own
   // (src/app/(fr)/layout.tsx), each setting the language and JSON-LD schema
   // deterministically based on the route's location in the file tree.
+
+  // Cached until the admin changes it; without it the pages only lose the promotion.
+  const saleYears = await getReveillonSaleYears().catch(() => [] as number[]);
 
   return (
     <html lang="fr" suppressHydrationWarning>
@@ -128,10 +133,12 @@ export default function RootLayout({
         <AdminSessionProvider>
           <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
             <LanguageProvider initialLanguage="fr" locked syncHtmlLang={false}>
-              {children}
+              <ReveillonSaleProvider years={saleYears}>
+                {children}
+                <ReveillonPromo />
+              </ReveillonSaleProvider>
               <Toaster />
               <WhatsAppButton />
-              <ReveillonPromo />
               <CookieBanner />
               <GoogleAnalytics />
             </LanguageProvider>

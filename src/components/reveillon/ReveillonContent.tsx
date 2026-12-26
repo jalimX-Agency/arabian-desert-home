@@ -54,6 +54,7 @@ export function ReveillonContent({ lang, initialOffer }: { lang: Language; initi
   const { scrollYProgress } = useScroll({ target: timeline, offset: ["start 75%", "end 55%"] });
   const fill = useSpring(scrollYProgress, { stiffness: 120, damping: 30, restDelta: 0.001 });
 
+  const closedText = offer.notOnSale ? c.notOnSale : c.closed;
   const whatsappHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(c.whatsappMessage)}`;
   const tentName = (t: ReveillonTent) => pickLocalized(lang, t.name, t.nameEn, t.nameEs, t.nameIt);
 
@@ -75,12 +76,12 @@ export function ReveillonContent({ lang, initialOffer }: { lang: Language; initi
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_20%_30%,rgba(217,169,91,0.18),transparent_55%)]" />
         <GoldSparkles />
         <span aria-hidden className="pointer-events-none absolute right-[-4vw] top-[14vh] select-none font-serif text-[34vw] md:text-[24vw] leading-none text-transparent [-webkit-text-stroke:1px_rgba(217,169,91,0.28)]">
-          2027
+          {offer.year + 1}
         </span>
 
         <div className="relative z-10 w-full max-w-7xl mx-auto px-6 md:px-10 pt-36 pb-14 md:pb-20">
           <p className="font-mono text-[11px] uppercase tracking-[0.35em] text-[#f0cf8a] mb-6 flex items-center gap-2">
-            <CalendarDays className="w-4 h-4" />31 · 12 · 2026 — Agafay, Marrakech
+            <CalendarDays className="w-4 h-4" />31 · 12 · {offer.year} — Agafay, Marrakech
           </p>
           <h1 className="heading-display text-[clamp(2.6rem,8vw,6.8rem)] leading-[0.95] max-w-4xl mb-6">
             {c.title}
@@ -88,7 +89,7 @@ export function ReveillonContent({ lang, initialOffer }: { lang: Language; initi
           <p className="text-base md:text-lg text-white/75 max-w-xl mb-10 leading-relaxed">{c.subtitle}</p>
 
           <div className="flex flex-col lg:flex-row lg:items-end gap-10 lg:gap-16">
-            <Countdown labels={u.countdown} />
+            <Countdown year={offer.year} labels={u.countdown} />
             {offer.open ? (
               <div className="flex flex-col sm:flex-row gap-3">
                 <button type="button" onClick={() => book()} style={{ backgroundColor: GOLD }} className={ctaPrimary}>{c.ctaBook}</button>
@@ -97,13 +98,20 @@ export function ReveillonContent({ lang, initialOffer }: { lang: Language; initi
                 </a>
               </div>
             ) : (
-              <p className="text-white/70">{c.closed}</p>
+              <div className="max-w-md space-y-4">
+                <p className="text-white/70">{closedText}</p>
+                {offer.notOnSale && (
+                  <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 rounded-full border border-white/30 bg-black/40 backdrop-blur px-7 py-3.5 text-sm hover:bg-black/60 transition-colors">
+                    <WhatsAppIcon className="w-4 h-4" />WhatsApp
+                  </a>
+                )}
+              </div>
             )}
           </div>
-          <p className="mt-8 text-sm text-white/60 flex items-center gap-2">
+          {!offer.notOnSale && <p className="mt-8 text-sm text-white/60 flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[#f0cf8a]" />
             {offer.soiree.seatsLeft > 0 ? c.limited(offer.soiree.seatsLeft) : c.soldOutSoiree}
-          </p>
+          </p>}
         </div>
 
         {/* Marquee */}
@@ -178,7 +186,7 @@ export function ReveillonContent({ lang, initialOffer }: { lang: Language; initi
       </section>
 
       {/* ── Packages ───────────────────────────────────── */}
-      <section className="max-w-7xl mx-auto px-6 md:px-10 py-24 md:py-32">
+      {!offer.notOnSale && <section className="max-w-7xl mx-auto px-6 md:px-10 py-24 md:py-32">
         <Eyebrow>{c.offersLabel}</Eyebrow>
         <h2 className="heading-display text-4xl md:text-5xl mb-14 max-w-3xl">{c.offersTitle}</h2>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -223,7 +231,7 @@ export function ReveillonContent({ lang, initialOffer }: { lang: Language; initi
             );
           })}
         </div>
-      </section>
+      </section>}
 
       {/* ── Gallery ────────────────────────────────────── */}
       <section className="max-w-7xl mx-auto px-6 md:px-10 pb-24 md:pb-32">
@@ -243,10 +251,10 @@ export function ReveillonContent({ lang, initialOffer }: { lang: Language; initi
         <div className="max-w-3xl mx-auto px-6 md:px-10">
           <Eyebrow>{c.formLabel}</Eyebrow>
           <h2 className="heading-display text-4xl md:text-5xl mb-4">{c.formTitle}</h2>
-          <p className="text-white/60 mb-10">{c.formIntro}</p>
+          {offer.open && <p className="text-white/60 mb-10">{c.formIntro}</p>}
           {offer.open
             ? <ReveillonWizard key={wizard.key} lang={lang} offer={offer} onOfferChange={setOffer} initialFormula={wizard.formula} initialTentId={wizard.tentId} />
-            : <p className="text-white/70">{c.closed}</p>}
+            : <p className="text-white/70">{closedText}</p>}
         </div>
       </section>
 
@@ -273,7 +281,7 @@ export function ReveillonContent({ lang, initialOffer }: { lang: Language; initi
           <Image src={IMG.fireworks} alt="" fill sizes="100vw" className="object-cover" />
           <div className="absolute inset-0 bg-gradient-to-b from-[#070b1a] via-[#070b1a]/55 to-[#070b1a]/85" />
           <div className="relative z-10 max-w-7xl mx-auto px-6 md:px-10 w-full">
-            <p className="heading-display text-[clamp(3.5rem,14vw,11rem)] leading-none text-transparent [-webkit-text-stroke:1px_rgba(251,233,198,0.55)] mb-6">2027</p>
+            <p className="heading-display text-[clamp(3.5rem,14vw,11rem)] leading-none text-transparent [-webkit-text-stroke:1px_rgba(251,233,198,0.55)] mb-6">{offer.year + 1}</p>
             <h2 className="heading-display text-3xl md:text-5xl mb-4 max-w-2xl">{c.finalTitle}</h2>
             <p className="text-white/75 mb-10 max-w-xl">{c.finalBody}</p>
             <button type="button" onClick={() => book()} style={{ backgroundColor: GOLD }} className={ctaPrimary}>{c.ctaBook}</button>

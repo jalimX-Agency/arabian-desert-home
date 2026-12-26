@@ -38,7 +38,7 @@ export interface ReveillonUiCopy {
 
 export const REVEILLON_UI: Record<Language, ReveillonUiCopy> = {
   fr: {
-    countdown: { title: "Minuit dans", days: "jours", hours: "heures", minutes: "minutes", seconds: "secondes", done: "Bonne année 2027 !" },
+    countdown: { title: "Minuit dans", days: "jours", hours: "heures", minutes: "minutes", seconds: "secondes", done: "Bonne année {next} !" },
     marquee: ["Dîner 4 services", "Gnawa", "Troupe folklorique", "Danseuses", "DJ", "Cracheurs de feu", "Bûche du réveillon", "Minuit sous les étoiles"],
     programmeFrom: "De 17h30 à minuit",
     galleryTitle: "Une nuit à vivre",
@@ -72,7 +72,7 @@ export const REVEILLON_UI: Record<Language, ReveillonUiCopy> = {
     needContact: "Merci de compléter vos coordonnées.",
   },
   en: {
-    countdown: { title: "Midnight in", days: "days", hours: "hours", minutes: "minutes", seconds: "seconds", done: "Happy New Year 2027!" },
+    countdown: { title: "Midnight in", days: "days", hours: "hours", minutes: "minutes", seconds: "seconds", done: "Happy New Year {next}!" },
     marquee: ["4-course dinner", "Gnawa", "Folk troupe", "Dancers", "DJ", "Fire-breathers", "Yule log", "Midnight under the stars"],
     programmeFrom: "From 5:30 pm to midnight",
     galleryTitle: "A night to remember",
@@ -106,7 +106,7 @@ export const REVEILLON_UI: Record<Language, ReveillonUiCopy> = {
     needContact: "Please fill in your details.",
   },
   es: {
-    countdown: { title: "Medianoche en", days: "días", hours: "horas", minutes: "minutos", seconds: "segundos", done: "¡Feliz Año Nuevo 2027!" },
+    countdown: { title: "Medianoche en", days: "días", hours: "horas", minutes: "minutos", seconds: "segundos", done: "¡Feliz Año Nuevo {next}!" },
     marquee: ["Cena de 4 platos", "Gnawa", "Grupo folclórico", "Bailarinas", "DJ", "Escupefuegos", "Tronco de Navidad", "Medianoche bajo las estrellas"],
     programmeFrom: "De las 17:30 a medianoche",
     galleryTitle: "Una noche para vivir",
@@ -140,7 +140,7 @@ export const REVEILLON_UI: Record<Language, ReveillonUiCopy> = {
     needContact: "Complete sus datos.",
   },
   it: {
-    countdown: { title: "Mezzanotte tra", days: "giorni", hours: "ore", minutes: "minuti", seconds: "secondi", done: "Buon anno 2027!" },
+    countdown: { title: "Mezzanotte tra", days: "giorni", hours: "ore", minutes: "minuti", seconds: "secondi", done: "Buon anno {next}!" },
     marquee: ["Cena di 4 portate", "Gnawa", "Gruppo folkloristico", "Ballerine", "DJ", "Mangiafuoco", "Tronchetto", "Mezzanotte sotto le stelle"],
     programmeFrom: "Dalle 17:30 a mezzanotte",
     galleryTitle: "Una notte da vivere",

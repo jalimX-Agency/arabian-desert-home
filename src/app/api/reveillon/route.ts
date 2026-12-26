@@ -7,8 +7,7 @@ import { parseReservationLang } from "@/lib/reservation-lang";
 import { createGuestReservation } from "@/lib/create-reservation";
 import { getReveillonOffer } from "@/lib/reveillon-offer";
 import {
-  REVEILLON_CHECKOUT, REVEILLON_DATE, REVEILLON_PACKAGE_NOTE, REVEILLON_PATH, SOIREE_CHILD_PERCENT, SOIREE_LABEL, SOIREE_PRICE_EUR,
-  isReveillonOpen,
+  REVEILLON_PACKAGE_NOTE, REVEILLON_PATH, SOIREE_CHILD_PERCENT, SOIREE_LABEL, isBeforeReveillon, reveillonCheckout, reveillonNight,
 } from "@/lib/reveillon";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +43,7 @@ const count = (n: unknown, max = 500) => Math.max(0, Math.min(max, Math.floor(Nu
 
 /** Books the New Year's Eve: soirée seats and/or tents for the night (soirée included), optional transfer. */
 export async function POST(req: NextRequest) {
-  if (!isReveillonOpen()) return fail("closed", "Les réservations du réveillon sont closes.");
+  if (!isBeforeReveillon()) return fail("closed", "Les réservations du réveillon sont closes.");
   const b = (await req.json().catch(() => ({}))) as Body;
 
   const firstName = String(b.firstName ?? "").trim().slice(0, 80);
@@ -68,11 +67,12 @@ export async function POST(req: NextRequest) {
   if (soireeChildren > 0 && soireeAdults === 0) return fail("child_alone", "Un enfant doit être accompagné d'un adulte.");
   if (tents.some((t) => t.adults === 0)) return fail("child_alone", "Chaque tente doit compter au moins un adulte.");
 
-  const night = calendarDay(REVEILLON_DATE);
+  const offer = await getReveillonOffer();
+  if (!offer.open) return fail("closed", "Les réservations du réveillon ne sont pas ouvertes.");
+  const nightDay = reveillonNight(offer.year);
   const priced: PricedItem[] = [];
 
   // Tents: the regular engine checks the free tents and prices the night of 31 Dec (soirée included).
-  const offer = await getReveillonOffer();
   const perSuite = new Map<string, number>();
   for (const t of tents) {
     const tent = offer.tents.find((x) => x.suiteId === t.suiteId);
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
     if ((perSuite.get(t.suiteId) ?? 0) > tent.left) return fail("tent_full", `${tent.name} est complète pour le 31 décembre.`);
     try {
       const p = await priceCartItem({
-        serviceType: "suite", suiteId: t.suiteId, checkIn: REVEILLON_DATE, checkOut: REVEILLON_CHECKOUT,
+        serviceType: "suite", suiteId: t.suiteId, checkIn: nightDay, checkOut: reveillonCheckout(offer.year),
         quantity: 1, guests: t.adults, children: t.children, experiences: REVEILLON_PACKAGE_NOTE,
       });
       priced.push(p);
@@ -98,9 +98,9 @@ export async function POST(req: NextRequest) {
     }
     priced.push({
       serviceType: "custom", suiteId: null, activityId: null, dayPassId: null,
-      checkIn: null, checkOut: null, date: night, quantity: 1,
+      checkIn: null, checkOut: null, date: calendarDay(nightDay), quantity: 1,
       guests: soireeAdults, children: soireeChildren, experiences: null,
-      totalAmount: peopleTotal(SOIREE_PRICE_EUR, soireeAdults, soireeChildren, SOIREE_CHILD_PERCENT),
+      totalAmount: peopleTotal(offer.soiree.priceEur, soireeAdults, soireeChildren, SOIREE_CHILD_PERCENT),
       currency: "EUR",
       label: SOIREE_LABEL,
     });
@@ -112,7 +112,7 @@ export async function POST(req: NextRequest) {
     const opt = await db.transportOption.findUnique({ where: { id: b.transport.transportId } });
     if (!opt || !opt.active) return fail("transport", "Transfert indisponible.");
     priced.push(await priceCartItem({
-      serviceType: "transport", transportId: opt.id, date: REVEILLON_DATE, pickup: b.transport.pickup,
+      serviceType: "transport", transportId: opt.id, date: nightDay, pickup: b.transport.pickup,
       guests: passengers, children: 0,
     }));
   }
