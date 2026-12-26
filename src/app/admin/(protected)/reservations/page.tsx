@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
 import { format } from "date-fns";
 import {
   Booking,
@@ -13,17 +15,25 @@ import {
   type SortMode,
   type TimeFilter,
 } from "./_lib/reservation-utils";
-import { ReservationToolbar } from "./_components/ReservationToolbar";
+import { ReservationActions, ReservationToolbar } from "./_components/ReservationToolbar";
 import { ReservationTable } from "./_components/ReservationTable";
 import { ReservationCalendar } from "./_components/ReservationCalendar";
 import { ReservationDetailSheet } from "./_components/ReservationDetailSheet";
 import { NewReservationDialog } from "./_components/NewReservationDialog";
-import { ConfirmDialog } from "./_components/ConfirmDialog";
+import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
+import { useStatusChange } from "./_components/useStatusChange";
+import { PageHeader } from "@/components/admin/PageHeader";
+import { refreshAdminCounts } from "@/lib/admin-counts";
+import { reservationReference } from "@/lib/deposit";
 import { QuickFilters } from "./_components/QuickFilters";
 import { DayPlanCard } from "@/components/admin/DayPlanCard";
 import { parseISODay } from "@/lib/tent-stay";
 
 export default function ReservationsPage() {
+  return <Suspense><Reservations /></Suspense>;
+}
+
+function Reservations() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [exportingPdf, setExportingPdf] = useState(false);
@@ -40,7 +50,6 @@ export default function ReservationsPage() {
 
   const [selected, setSelected] = useState<ReservationGroup | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
   const [newDialogOpen, setNewDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ReservationGroup | null>(null);
 
@@ -58,45 +67,69 @@ export default function ReservationsPage() {
         return changed ? { ...prev, items } : prev;
       });
     }
+    else toast.error("Les réservations n'ont pas pu être chargées. Rechargez la page.");
     setLoading(false);
   }
 
   useEffect(() => { load(); }, []);
 
-  async function updateStatus(group: ReservationGroup, status: string) {
-    setSavingIds((prev) => new Set(prev).add(group.id));
-    try {
-      const res = await fetch(`/api/admin/reservations/${group.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
-      if (!res.ok) {
-        // e.g. asking for an advance that is already paid: the status did not change.
-        const data = await res.json().catch(() => ({}));
-        window.alert(data.error ?? "Le changement de statut a échoué.");
-        return;
-      }
-      await load();
-      setSelected((prev) =>
-        prev && prev.id === group.id
-          ? { ...prev, items: prev.items.map((b) => ({ ...b, status })) }
-          : prev
-      );
-    } finally {
-      setSavingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(group.id);
-        return next;
-      });
-    }
-  }
+  // Links from the home page and the menu: ?status=pending filters, ?id=… opens a reservation.
+  const router = useRouter();
+  const params = useSearchParams();
+  const linkedId = params.get("id");
+  const linkedStatus = params.get("status");
+  useEffect(() => {
+    if (linkedStatus) { clearFilters(); setStatusFilter(linkedStatus); }
+  }, [linkedStatus]);
+  useEffect(() => {
+    if (!linkedId || loading) return;
+    const group = groupBookings(bookings).find((g) => g.id === linkedId);
+    if (group) setSelected(group);
+    else toast.error("Cette réservation n'existe plus.");
+    // The link is used up: closing the panel must not leave the page pointing at it.
+    router.replace("/admin/reservations", { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedId, loading]);
+
+  const { requestStatus, savingIds, dialog: statusDialog } = useStatusChange(async (group, status) => {
+    await load();
+    setSelected((prev) =>
+      prev && prev.id === group.id
+        ? { ...prev, items: prev.items.map((b) => ({ ...b, status })) }
+        : prev
+    );
+  });
 
   async function confirmDelete(group: ReservationGroup) {
-    const ids = new Set(group.items.map((b) => b.id));
-    await Promise.all([...ids].map((id) => fetch(`/api/admin/bookings/${id}`, { method: "DELETE" })));
-    setBookings((prev) => prev.filter((b) => !ids.has(b.id)));
-    setSelected((prev) => (prev && prev.id === group.id ? null : prev));
+    const results = await Promise.all(
+      group.items.map((b) =>
+        fetch(`/api/admin/bookings/${b.id}`, { method: "DELETE" }).then((r) => r.ok, () => false)),
+    );
+    const { firstName, lastName } = group.items[0];
+    if (results.every(Boolean)) {
+      toast.success(`Réservation de ${firstName} ${lastName} supprimée.`);
+      setSelected((prev) => (prev && prev.id === group.id ? null : prev));
+    } else {
+      toast.error("La suppression a échoué ou est incomplète. Vérifiez la réservation et réessayez.");
+    }
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(group.id);
+      return next;
+    });
+    refreshAdminCounts();
+    await load();
+  }
+
+  function clearFilters() {
+    setSearch("");
+    setStatusFilter("all");
+    setServiceFilter("all");
+    setChannelFilter("all");
+    setTimeFilter("all");
+    setSortMode("reservationDate");
+    setDateFrom("");
+    setDateTo("");
   }
 
   // ── Filtering ──────────────────────────────────────────────────────────
@@ -106,7 +139,7 @@ export default function ReservationsPage() {
     if (serviceFilter !== "all" && b.serviceType !== serviceFilter) return false;
     if (channelFilter !== "all" && (b.reservation?.channel ?? "website") !== channelFilter) return false;
     if (searchLower) {
-      const haystack = `${b.firstName} ${b.lastName} ${b.email} ${b.phone ?? ""}`.toLowerCase();
+      const haystack = `${b.firstName} ${b.lastName} ${b.email} ${b.phone ?? ""} ${reservationReference(b.reservation?.id ?? b.id)}`.toLowerCase();
       if (!haystack.includes(searchLower)) return false;
     }
     if (sortMode === "range" && (dateFrom || dateTo)) {
@@ -175,7 +208,7 @@ export default function ReservationsPage() {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        alert(data.error ?? "La génération du PDF a échoué.");
+        toast.error(data.error ?? "La génération du PDF a échoué.");
         return;
       }
       const url = URL.createObjectURL(await res.blob());
@@ -191,10 +224,27 @@ export default function ReservationsPage() {
     }
   }
 
+  const hasFilters = !!searchLower || [statusFilter, serviceFilter, channelFilter, timeFilter].some((v) => v !== "all")
+    || (sortMode === "range" && !!(dateFrom || dateTo));
+
   const selectedRows = () => bookings.filter((b) => selectedIds.has(b.reservation?.id ?? b.id));
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+      <PageHeader title="Réservations">
+        <ReservationActions
+          view={view}
+          onViewChange={setView}
+          selectedCount={selectedIds.size}
+          onExportSelected={() => downloadCsv(selectedRows())}
+          onExportAllFiltered={() => downloadCsv(filtered)}
+          onExportSelectedPdf={() => downloadPdf(selectedRows(), "selection")}
+          onExportAllFilteredPdf={() => downloadPdf(filtered, "filtered")}
+          exportingPdf={exportingPdf}
+          onNewReservation={() => setNewDialogOpen(true)}
+        />
+      </PageHeader>
+
       <DayPlanCard defaultOpen={false} />
 
       <QuickFilters
@@ -206,7 +256,7 @@ export default function ReservationsPage() {
         onRange={(r) => { setSortMode("range"); setDateFrom(r.from); setDateTo(r.to); setStatusFilter("all"); setTimeFilter("all"); }}
         onPending={() => { setStatusFilter("pending"); setDateFrom(""); setDateTo(""); setSortMode("checkin"); setTimeFilter("all"); }}
         onReview={() => { setStatusFilter("payment_review"); setDateFrom(""); setDateTo(""); setSortMode("checkin"); setTimeFilter("all"); }}
-        onClear={() => { setStatusFilter("all"); setDateFrom(""); setDateTo(""); setSortMode("reservationDate"); }}
+        onClear={clearFilters}
       />
 
       <ReservationToolbar
@@ -226,16 +276,20 @@ export default function ReservationsPage() {
         onDateFromChange={setDateFrom}
         dateTo={dateTo}
         onDateToChange={setDateTo}
-        view={view}
-        onViewChange={setView}
-        selectedCount={selectedIds.size}
-        onExportSelected={() => downloadCsv(selectedRows())}
-        onExportAllFiltered={() => downloadCsv(filtered)}
-        onExportSelectedPdf={() => downloadPdf(selectedRows(), "selection")}
-        onExportAllFilteredPdf={() => downloadPdf(filtered, "filtered")}
-        exportingPdf={exportingPdf}
-        onNewReservation={() => setNewDialogOpen(true)}
       />
+
+      {!loading && (
+        <p className="flex flex-wrap items-center gap-x-3 text-sm text-gray-500 dark:text-white/60" aria-live="polite">
+          <span>{groups.length} réservation{groups.length > 1 ? "s" : ""}</span>
+          {selectedIds.size > 0 && (
+            <span>
+              {selectedIds.size} sélectionnée{selectedIds.size > 1 ? "s" : ""} ·{" "}
+              <button onClick={() => setSelectedIds(new Set())} className="underline underline-offset-2 cursor-pointer">Désélectionner</button>
+            </span>
+          )}
+          {hasFilters && <button onClick={clearFilters} className="underline underline-offset-2 cursor-pointer">Effacer les filtres</button>}
+        </p>
+      )}
 
       {view === "calendar" ? (
         <ReservationCalendar bookings={filtered} groups={groups} onSelect={setSelected} />
@@ -243,6 +297,8 @@ export default function ReservationsPage() {
         <ReservationTable
           groups={groups}
           loading={loading}
+          filtered={hasFilters}
+          onClearFilters={clearFilters}
           selectedIds={selectedIds}
           savingIds={savingIds}
           onToggleOne={toggleOne}
@@ -250,7 +306,7 @@ export default function ReservationsPage() {
           allSelected={allFilteredSelected}
           someSelected={someFilteredSelected}
           onRowClick={setSelected}
-          onStatusChange={updateStatus}
+          onStatusChange={requestStatus}
           onDelete={setDeleteTarget}
         />
       )}
@@ -258,25 +314,27 @@ export default function ReservationsPage() {
       <ReservationDetailSheet
         group={selected}
         onOpenChange={(open) => !open && setSelected(null)}
-        onStatusChange={updateStatus}
-        onSaved={load}
+        onStatusChange={requestStatus}
+        onSaved={() => { refreshAdminCounts(); return load(); }}
         statusSaving={selected ? savingIds.has(selected.id) : false}
       />
 
       <NewReservationDialog
         open={newDialogOpen}
         onOpenChange={setNewDialogOpen}
-        onCreated={load}
+        onCreated={() => { refreshAdminCounts(); return load(); }}
       />
+
+      {statusDialog}
 
       <ConfirmDialog
         open={deleteTarget !== null}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         title="Supprimer cette réservation ?"
         description={
-          deleteTarget && deleteTarget.items.length > 1
-            ? `Cette réservation contient ${deleteTarget.items.length} prestations. Cette action est irréversible.`
-            : "Cette action est irréversible."
+          deleteTarget
+            ? `${deleteTarget.items[0].firstName} ${deleteTarget.items[0].lastName}, ${deleteTarget.items.length} prestation${deleteTarget.items.length > 1 ? "s" : ""}. La suppression est définitive et n'envoie aucun email. Pour prévenir le client, passez plutôt la réservation en « Annulée ».`
+            : ""
         }
         confirmLabel="Supprimer"
         destructive

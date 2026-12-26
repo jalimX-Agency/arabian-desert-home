@@ -258,7 +258,7 @@ export function LeadSourcesCard() {
                 key={p.id}
                 onClick={() => setPreset(p.id)}
                 className={`px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors ${
-                  preset === p.id ? "bg-amber-500 text-white" : "bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-white/70 hover:bg-gray-200 dark:hover:bg-white/15"
+                  preset === p.id ? "bg-primary text-primary-foreground" : "bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-white/70 hover:bg-gray-200 dark:hover:bg-white/15"
                 }`}
               >
                 {p.label}
@@ -267,7 +267,7 @@ export function LeadSourcesCard() {
             <button
               onClick={() => setPreset("custom")}
               className={`px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors ${
-                preset === "custom" ? "bg-amber-500 text-white" : "bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-white/70 hover:bg-gray-200 dark:hover:bg-white/15"
+                preset === "custom" ? "bg-primary text-primary-foreground" : "bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-white/70 hover:bg-gray-200 dark:hover:bg-white/15"
               }`}
             >
               Dates…

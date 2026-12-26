@@ -303,7 +303,7 @@ export function CalendarGrid({ data, rows, today, colWidth, showPrices, selectio
                 <th
                   key={d}
                   className={`sticky top-0 z-20 py-1 text-xs font-normal border-b border-gray-200 dark:border-white/10 ${
-                    d === today ? "bg-amber-500 text-white" : isWeekend(d) ? "bg-gray-100 dark:bg-[#202020]" : "bg-white dark:bg-[#141414] text-gray-500"
+                    d === today ? "bg-primary text-primary-foreground" : isWeekend(d) ? "bg-gray-100 dark:bg-[#202020]" : "bg-white dark:bg-[#141414] text-gray-500"
                   }`}
                 >
                   <div className="capitalize">{dayLabel(d, "EEE")}</div>

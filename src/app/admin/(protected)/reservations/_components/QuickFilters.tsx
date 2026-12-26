@@ -63,15 +63,15 @@ export function QuickFilters({
   const toReview = countStatus("payment_review");
 
   const chip = (on: boolean) =>
-    `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors ${
-      on ? "bg-amber-500 text-white" : "bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-white/70 hover:border-amber-400"
+    `inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3 min-h-9 rounded-full text-xs font-medium cursor-pointer transition-colors ${
+      on ? "bg-primary text-primary-foreground" : "bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-white/70 hover:border-amber-400"
     }`;
   const badge = (n: number, on: boolean) => (
     <span className={`min-w-[18px] px-1 rounded-full text-[10px] ${on ? "bg-white/25" : "bg-gray-100 dark:bg-white/10"}`}>{n}</span>
   );
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="-mx-4 flex items-center gap-2 overflow-x-auto [scrollbar-width:none] px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
       {ranges.map((r) => {
         const on = active === r.key;
         return (
@@ -86,11 +86,6 @@ export function QuickFilters({
       {(toReview > 0 || reviewActive) && (
         <button onClick={reviewActive ? onClear : onReview} className={chip(reviewActive)}>
           Paiements à vérifier {badge(toReview, reviewActive)}
-        </button>
-      )}
-      {(active || rangeFrom || rangeTo || pendingActive || reviewActive) && (
-        <button onClick={onClear} className="text-xs text-gray-400 hover:text-gray-600 underline underline-offset-2 cursor-pointer">
-          Effacer
         </button>
       )}
     </div>

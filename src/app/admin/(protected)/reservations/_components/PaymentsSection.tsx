@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
+import { toast } from "sonner";
 import { Banknote, CheckCircle2, Loader2, Mail, Paperclip, Pencil, Percent, Plus, Trash2 } from "lucide-react";
 import {
   Dialog,
@@ -17,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/money";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
 import { BookingComPanel } from "./BookingComPanel";
 
 interface PaymentRow {
@@ -167,7 +168,7 @@ export function PaymentsSection({ reservationId, hasReservation, onChanged }: { 
               reservationId={reservationId}
               currency={currency}
               data={data}
-              onValidated={() => { void load(); onChanged?.(); }}
+              onValidated={() => { toast.success("Acompte validé."); void load(); onChanged?.(); }}
             />
           )}
 
@@ -242,7 +243,7 @@ export function PaymentsSection({ reservationId, hasReservation, onChanged }: { 
           currency={currency}
           balance={data.balance ?? 0}
           payment={null}
-          onSaved={() => { setOpen(false); void load(); onChanged?.(); }}
+          onSaved={() => { toast.success("Paiement enregistré."); setOpen(false); void load(); onChanged?.(); }}
         />
       )}
       {data && (
@@ -253,7 +254,7 @@ export function PaymentsSection({ reservationId, hasReservation, onChanged }: { 
           currency={currency}
           balance={data.balance ?? 0}
           payment={editing}
-          onSaved={() => { setEditing(null); void load(); onChanged?.(); }}
+          onSaved={() => { toast.success("Paiement modifié."); setEditing(null); void load(); onChanged?.(); }}
         />
       )}
 
@@ -267,7 +268,7 @@ export function PaymentsSection({ reservationId, hasReservation, onChanged }: { 
           paid={data.paid}
           current={data.discount}
           currentNote={data.discountNote}
-          onSaved={() => { setDiscountOpen(false); void load(); onChanged?.(); }}
+          onSaved={() => { toast.success("Réduction mise à jour."); setDiscountOpen(false); void load(); onChanged?.(); }}
         />
       )}
 
@@ -619,7 +620,7 @@ function DepositPanel({ reservationId, currency, data, onValidated }: {
       </div>
       <p className="text-[11px] text-gray-400">
         Enregistre le paiement{data.depositProofUrl ? " avec le justificatif du client" : ""}, passe la réservation en « Confirmée » et envoie au client l&apos;email de confirmation avec la fiche PDF.
-        {review ? " Justificatif non valable ? Repassez la réservation en « Paiement en attente » : le client reçoit à nouveau la demande." : ""}
+        {review ? " Justificatif non valable ? Repassez la réservation en « Acompte attendu » : le client reçoit à nouveau la demande." : ""}
       </p>
       {error && <p className="text-xs text-red-500">{error}</p>}
     </div>

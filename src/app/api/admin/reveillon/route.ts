@@ -32,6 +32,7 @@ async function overview() {
     .filter((l) => l.label === SOIREE_LABEL || stayIncludesReveillonNight(l.checkIn, l.checkOut))
     .map((l) => ({
       id: l.id,
+      reservationId: l.reservation?.id ?? l.id,
       kind: l.label === SOIREE_LABEL ? ("soiree" as const) : ("tent" as const),
       tent: l.suite?.name ?? null,
       name: `${l.reservation?.firstName ?? l.firstName} ${l.reservation?.lastName ?? l.lastName}`.trim(),

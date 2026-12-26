@@ -6,7 +6,7 @@ import { localDay } from "@/lib/calendar-day";
 import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import { Plus, Loader2, FileText, ChevronDown, Copy, Check, ExternalLink, KeyRound, Star, Send, CheckCircle2, XCircle } from "lucide-react";
+import { Plus, Loader2, FileText, ChevronDown, Copy, Check, ExternalLink, KeyRound, Star, Send, CheckCircle2, XCircle, Phone, MessageCircle, Mail } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -47,6 +47,7 @@ import {
   CHANNELS,
   channelLabel,
   groupChannel,
+  OTA_CHANNELS,
 } from "../_lib/reservation-utils";
 import {
   Catalog, CatalogSuite, CatalogActivity, CatalogDayPass,
@@ -56,7 +57,10 @@ import {
 import { ItemCard } from "./ItemCard";
 import { formatMoney, sumMoney } from "@/lib/money";
 import { RESERVATION_LANGS, RESERVATION_LANG_LABEL, parseReservationLang } from "@/lib/reservation-lang";
-import { ConfirmDialog } from "./ConfirmDialog";
+import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
+import { toast } from "sonner";
+import { whatsappLink } from "@/lib/whatsapp-link";
+import { reservationReference } from "@/lib/deposit";
 import { PaymentsSection } from "./PaymentsSection";
 
 // Public site origin — the link is meant to be sent to the guest, so never the admin's localhost.
@@ -99,7 +103,6 @@ const REVIEW_LANGS = [
   { value: "es", label: "Español" },
   { value: "it", label: "Italiano" },
 ] as const;
-const OTA_CHANNELS = ["booking.com", "expedia", "trip.com"];
 
 type EmailCheck = { ok: boolean; message: string };
 
@@ -311,23 +314,33 @@ export function ReservationDetailSheet({
   // Whether saving emails the guest their updated fiche. Booking platforms tell their own guests.
   const [notifyClient, setNotifyClient] = useState(true);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const [error, setError] = useState("");
+  // What was loaded, to know whether closing would lose something.
+  const [loaded, setLoaded] = useState("");
+  const dirty = group !== null && loaded !== "" && JSON.stringify([contact, currency, items]) !== loaded;
 
   useEffect(() => { fetchCatalog(setSuites, setActivities, setDayPasses); }, []);
 
   useEffect(() => {
     if (!group) return;
     const primary = group.items[0];
-    setContact({
+    const nextContact = {
       firstName: primary.firstName,
       lastName: primary.lastName,
       email: primary.email,
       phone: primary.phone ?? "",
       specialReqs: primary.specialReqs ?? "",
       channel: groupChannel(group),
-      lang: parseReservationLang(primary.reservation?.lang),
-    });
-    setCurrency(primary.currency ?? "EUR");
-    setItems(group.items.map(bookingToEditable));
+      lang: parseReservationLang(primary.reservation?.lang) as string,
+    };
+    const nextCurrency = primary.currency ?? "EUR";
+    const nextItems = group.items.map((b) => ({ ...bookingToEditable(b), currency: nextCurrency }));
+    setContact(nextContact);
+    setCurrency(nextCurrency);
+    setItems(nextItems);
+    setLoaded(JSON.stringify([nextContact, nextCurrency, nextItems]));
+    setError("");
     setNotifyClient(!OTA_CHANNELS.includes(groupChannel(group)));
   }, [group]);
 
@@ -362,6 +375,7 @@ export function ReservationDetailSheet({
   async function handleSave() {
     if (!group || !isValid) return;
     setSaving(true);
+    setError("");
     try {
       const originalIds = new Set(group.items.map((b) => b.id));
       const keptIds = new Set(items.filter((it) => it.id).map((it) => it.id!));
@@ -383,13 +397,21 @@ export function ReservationDetailSheet({
         notifyClient,
       };
 
-      await fetch(`/api/admin/reservations/${group.id}/details`, {
+      const res = await fetch(`/api/admin/reservations/${group.id}/details`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error ?? "L'enregistrement a échoué. Rien n'a été modifié.");
+        return;
+      }
+      toast.success("Réservation enregistrée.", { description: notifyClient ? "L'email part au client." : undefined });
       onSaved();
       onOpenChange(false);
+    } catch {
+      setError("Erreur réseau : vérifiez votre connexion et réessayez.");
     } finally {
       setSaving(false);
     }
@@ -397,13 +419,34 @@ export function ReservationDetailSheet({
 
   if (!group) return null;
   const primary = group.items[0];
+  const confirmed = group.items.every((b) => b.status === "confirmed");
+  const phone = (primary.phone ?? "").replace(/[^\d+]/g, "");
+  const whatsapp = whatsappLink(primary.phone);
+  const contactLink = "inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-gray-200 dark:border-white/10 px-3 text-sm hover:bg-gray-100 dark:hover:bg-white/5 transition-colors";
+
+  function requestClose(open: boolean) {
+    if (open) return;
+    if (dirty) setConfirmClose(true);
+    else onOpenChange(false);
+  }
+
+  function changeStatus(next: string) {
+    // Changing the status reloads the reservation, which would drop what is typed here.
+    if (dirty) toast.warning("Enregistrez ou annulez d'abord vos modifications.");
+    else onStatusChange(group!, next);
+  }
 
   return (
-    <Sheet open={group !== null} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-2xl overflow-y-auto">
+    <Sheet open={group !== null} onOpenChange={requestClose}>
+      <SheetContent side="right" aria-describedby={undefined} className="w-full sm:max-w-2xl overflow-y-auto gap-0">
         <SheetHeader>
           <div className="flex items-center justify-between gap-3 pr-8">
-            <SheetTitle>{primary.firstName} {primary.lastName}</SheetTitle>
+            <div className="min-w-0">
+              <SheetTitle className="text-lg">{primary.firstName} {primary.lastName}</SheetTitle>
+              <p className="text-xs text-gray-500 dark:text-white/60">
+                {reservationReference(group.id)} · reçue le {format(new Date(primary.createdAt), "d MMM yyyy à HH:mm", { locale: fr })}
+              </p>
+            </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm" className="text-xs cursor-pointer shrink-0">
@@ -434,6 +477,15 @@ export function ReservationDetailSheet({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
+          <div className="flex flex-wrap gap-2 pt-2">
+            {phone && <a href={`tel:${phone}`} className={contactLink}><Phone className="w-4 h-4" /> Appeler</a>}
+            {whatsapp && (
+              <a href={whatsapp} target="_blank" rel="noopener noreferrer" className={contactLink}>
+                <MessageCircle className="w-4 h-4" /> WhatsApp
+              </a>
+            )}
+            <a href={`mailto:${primary.email}`} className={contactLink}><Mail className="w-4 h-4" /> Email</a>
+          </div>
         </SheetHeader>
 
         <div className="px-4 space-y-6 pb-4">
@@ -442,12 +494,13 @@ export function ReservationDetailSheet({
             {statusOptions.map((s) => (
               <button
                 key={s}
-                onClick={() => onStatusChange(group, s)}
+                onClick={() => changeStatus(s)}
+                aria-pressed={primary.status === s}
                 disabled={statusSaving}
-                className={`flex-1 min-w-[30%] px-2 py-2 rounded-lg text-[11px] uppercase tracking-wider font-medium border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait ${
+                className={`flex-1 min-w-[30%] px-2 min-h-10 rounded-lg text-sm font-medium border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait ${
                   primary.status === s
                     ? statusColors[s]
-                    : "border-gray-200 dark:border-white/10 text-gray-400 hover:text-gray-700 dark:hover:text-white"
+                    : "border-gray-200 dark:border-white/10 text-gray-600 dark:text-white/60 hover:text-gray-700 dark:hover:text-white"
                 }`}
               >
                 {statusLabel[s] ?? s}
@@ -504,17 +557,11 @@ export function ReservationDetailSheet({
                 </Select>
                 <p className="text-[11px] text-gray-400 mt-1">Langue des emails et de la fiche envoyés au client.</p>
               </div>
-              <div>
-                <Label className="text-xs text-gray-400 mb-1 block">Reçue le</Label>
-                <p className="text-sm text-gray-900 dark:text-white py-2">{format(new Date(primary.createdAt), "d MMM yyyy à HH:mm", { locale: fr })}</p>
-              </div>
             </div>
             <div>
               <Label className="text-xs text-gray-400 mb-1 block">Demandes spéciales</Label>
               <Textarea value={contact.specialReqs} onChange={(e) => setContact((c) => ({ ...c, specialReqs: e.target.value }))} rows={2} />
             </div>
-            {primary.reservation?.accessToken && <ClientLinkRow accessToken={primary.reservation.accessToken} />}
-            <ReviewRequestRow group={group} onSent={onSaved} />
           </div>
 
           {/* Items */}
@@ -538,26 +585,47 @@ export function ReservationDetailSheet({
             ))}
           </div>
 
-          <div className="flex items-center justify-between pt-2">
-            <span className="text-sm text-gray-500 dark:text-white/60">Montant total</span>
-            <span className="text-lg font-semibold text-amber-600 dark:text-amber-400">{formatMoney(grandTotal)} {currency}</span>
-          </div>
-
           <PaymentsSection reservationId={group.id} hasReservation={!!primary.reservation} onChanged={onSaved} />
+
+          <div className="space-y-3">
+            <p className="text-xs uppercase tracking-widest text-gray-400">Suivi du client</p>
+            {primary.reservation?.accessToken && <ClientLinkRow accessToken={primary.reservation.accessToken} />}
+            <ReviewRequestRow group={group} onSent={onSaved} />
+          </div>
         </div>
 
-        <SheetFooter>
-          <Button onClick={handleSave} disabled={!isValid || saving} className="cursor-pointer">
-            {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-            Enregistrer les modifications
-          </Button>
-          <label className="flex items-center justify-center gap-2 text-xs text-gray-500 dark:text-white/60 cursor-pointer">
+        {/* Always in view: the panel is long and the total changes while editing */}
+        <SheetFooter className="sticky bottom-0 z-10 mt-0 border-t border-gray-200 dark:border-white/10 bg-background gap-2 py-3">
+          {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-gray-500 dark:text-white/60">
+              Prestations <span className="ml-1 text-lg font-semibold text-gray-900 dark:text-white tabular-nums">{formatMoney(grandTotal)} {currency}</span>
+            </p>
+            <Button onClick={handleSave} disabled={!isValid || saving || (confirmed && !dirty)} className="cursor-pointer">
+              {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+              {confirmed ? "Enregistrer" : "Enregistrer et confirmer"}
+            </Button>
+          </div>
+          <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-white/60 cursor-pointer">
             <Checkbox checked={notifyClient} onCheckedChange={(v) => setNotifyClient(v === true)} />
-            Envoyer au client un email avec sa fiche mise à jour
+            Envoyer au client sa fiche mise à jour par email
           </label>
-          <p className="text-[11px] text-gray-400 text-center">La réservation sera confirmée{notifyClient ? " et le client recevra sa fiche par email" : ", sans email au client"}.</p>
+          {!confirmed && (
+            <p className="text-xs text-amber-700 dark:text-amber-400">Enregistrer passe la réservation en « Confirmée ».</p>
+          )}
         </SheetFooter>
       </SheetContent>
+
+      <ConfirmDialog
+        open={confirmClose}
+        onOpenChange={setConfirmClose}
+        title="Quitter sans enregistrer ?"
+        description="Vos modifications sur cette réservation seront perdues."
+        confirmLabel="Quitter sans enregistrer"
+        cancelLabel="Continuer"
+        destructive
+        onConfirm={() => onOpenChange(false)}
+      />
 
       <ConfirmDialog
         open={confirmDeleteKey !== null}

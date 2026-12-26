@@ -20,7 +20,7 @@ export default function HebergementsPage() {
         // Général
         { key: "name", label: "Nom", required: true },
         { key: "slug", label: "Slug", required: true },
-        { key: "type", label: "Type", type: "select", options: ["suite", "chambre"] },
+        { key: "type", label: "Type", type: "select", options: ["suite", "chambre"], optionLabels: { suite: "Suite", chambre: "Chambre" } },
         { key: "tagline", label: "Accroche" },
         { key: "order", label: "Ordre", type: "number" },
         { key: "featured", label: "Prestige", type: "checkbox" },

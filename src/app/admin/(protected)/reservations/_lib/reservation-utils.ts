@@ -53,8 +53,8 @@ export interface ReservationGroup {
 export const statusOptions = ["pending", "awaiting_payment", "payment_review", "confirmed", "cancelled"];
 export const statusLabel: Record<string, string> = {
   pending: "En attente",
-  awaiting_payment: "Paiement en attente",
-  payment_review: "Paiement en vérification",
+  awaiting_payment: "Acompte attendu",
+  payment_review: "Paiement à vérifier",
   confirmed: "Confirmée",
   cancelled: "Annulée",
 };
@@ -166,15 +166,23 @@ export function groupReservationDate(g: ReservationGroup): Date {
 export const timeFilterOptions = ["all", "upcoming", "past"] as const;
 export type TimeFilter = (typeof timeFilterOptions)[number];
 
-/** True once the reservation's nearest relevant date is strictly before today.
- *  A reservation with no date at all (shouldn't normally happen) is never "past". */
+/** True once the reservation's last day (departure or activity) is before today: guests still
+ *  on site are not "past". A reservation with no date at all is never "past". */
 export function isGroupPast(g: ReservationGroup): boolean {
-  const nearest = groupNearestDate(g);
-  if (!nearest) return false;
+  const days = g.items.flatMap((b) => [b.checkOut, b.checkIn, b.date]).filter((d): d is string => !!d);
+  if (days.length === 0) return false;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  return nearest.getTime() < today.getTime();
+  return Math.max(...days.map((d) => localDay(d).getTime())) < today.getTime();
 }
+
+/** The line that names the reservation in a list: the tent if there is one. */
+export function groupMainItem(g: ReservationGroup): Booking {
+  return g.items.find((b) => b.serviceType === "suite") ?? g.items.find((b) => b.serviceType !== "custom") ?? g.items[0];
+}
+
+/** Booking platforms write to their own guests: no cancellation email from us. */
+export const OTA_CHANNELS = ["booking.com", "expedia", "trip.com"];
 
 export const sortModeOptions = ["reservationDate", "checkin", "range"] as const;
 export type SortMode = (typeof sortModeOptions)[number];

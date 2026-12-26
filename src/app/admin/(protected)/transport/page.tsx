@@ -10,13 +10,9 @@ const PRICING_LABELS: Record<string, string> = {
 
 export default function TransportAdminPage() {
   return (
-    <div>
-      <p className="px-4 sm:px-6 lg:px-8 pt-6 -mb-4 text-sm text-gray-500 dark:text-white/50 max-w-3xl">
-        Les options actives sont proposées aux clients dans le formulaire de réservation. Changer un prix ne
-        modifie pas les réservations déjà faites : elles gardent le montant enregistré au moment de la réservation.
-      </p>
       <ResourceManager
         title="Transport"
+        description="Les options actives sont proposées dans le formulaire de réservation. Changer un prix ne modifie pas les réservations déjà faites."
         apiPath="/api/admin/transports"
         columns={[
           { key: "name", label: "Nom" },
@@ -50,6 +46,5 @@ export default function TransportAdminPage() {
           { label: "Contenu IT", fieldKeys: ["nameIt", "descriptionIt"] },
         ]}
       />
-    </div>
   );
 }

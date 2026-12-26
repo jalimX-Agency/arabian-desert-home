@@ -102,7 +102,7 @@ export function EditPanel({
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => send("price")} disabled={!!busy} className={`${btn} bg-amber-500 hover:bg-amber-400 text-white`}>
+          <button onClick={() => send("price")} disabled={!!busy} className={`${btn} bg-primary hover:bg-primary/90 text-primary-foreground`}>
             {spin("price", <Tag className="w-4 h-4" />)} Appliquer ce prix
           </button>
           <button onClick={() => send("reset")} disabled={!!busy} className={`${btn} border border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5`}>

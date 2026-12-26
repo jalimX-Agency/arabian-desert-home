@@ -45,7 +45,7 @@ export function BankDetailsCard({ inputClass, labelClass }: { inputClass: string
     <div className="bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-2xl p-6 mb-6">
       <h2 className="text-sm font-semibold text-gray-900 dark:text-white mb-1">Coordonnées bancaires (acompte)</h2>
       <p className="text-xs text-gray-400 mb-6">
-        Affichées au client sur sa page de réservation quand vous passez une demande en « Paiement en attente ».
+        Affichées au client sur sa page de réservation quand vous passez une demande en « Acompte attendu ».
       </p>
       {!bank ? (
         <p className="text-sm text-gray-400">Chargement…</p>
@@ -77,7 +77,7 @@ export function BankDetailsCard({ inputClass, labelClass }: { inputClass: string
           <button
             type="submit"
             disabled={saving}
-            className="w-full bg-amber-500 hover:bg-amber-400 text-white font-semibold py-2.5 rounded-lg text-sm transition-colors disabled:opacity-50 cursor-pointer"
+            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold py-2.5 rounded-lg text-sm transition-colors disabled:opacity-50 cursor-pointer"
           >
             {saving ? "Enregistrement…" : "Enregistrer"}
           </button>

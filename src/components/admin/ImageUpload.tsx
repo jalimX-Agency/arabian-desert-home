@@ -63,7 +63,7 @@ export function ImageUpload({ value, onChange, folder = "gallery" }: ImageUpload
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-black text-xs font-semibold px-3 py-2 rounded-lg transition-colors"
+              className="flex items-center gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold px-3 py-2 rounded-lg transition-colors"
             >
               <Upload className="w-3.5 h-3.5" />
               Remplacer

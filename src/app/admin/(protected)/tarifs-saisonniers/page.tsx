@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, Loader2, Plus } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -11,6 +12,7 @@ import { EditPanel } from "./_components/EditPanel";
 import { GROUPS, STATUS_STYLE, type Bar, type CalendarData, type ItemType, type Row } from "./_components/types";
 import { ReservationDetailSheet } from "../reservations/_components/ReservationDetailSheet";
 import { NewReservationDialog } from "../reservations/_components/NewReservationDialog";
+import { useStatusChange } from "../reservations/_components/useStatusChange";
 import { groupBookings, type ReservationGroup } from "../reservations/_lib/reservation-utils";
 
 const DAYS = 62;
@@ -30,7 +32,6 @@ export default function CalendarPage() {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [booking, setBooking] = useState<ReservationGroup | null>(null);
-  const [statusSaving, setStatusSaving] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
 
   const load = useCallback(async () => {
@@ -90,25 +91,10 @@ export default function CalendarPage() {
     if (fresh?.items.some((b) => booking.items.find((p) => p.id === b.id)?.status !== b.status)) setBooking(fresh);
   }
 
-  async function updateStatus(group: ReservationGroup, status: string) {
-    setStatusSaving(true);
-    try {
-      const res = await fetch(`/api/admin/reservations/${group.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        window.alert(body.error ?? "Le changement de statut a échoué.");
-        return;
-      }
-      setBooking({ ...group, items: group.items.map((b) => ({ ...b, status })) });
-      await load();
-    } finally {
-      setStatusSaving(false);
-    }
-  }
+  const { requestStatus, savingIds, dialog: statusDialog } = useStatusChange(async (group, status) => {
+    setBooking({ ...group, items: group.items.map((b) => ({ ...b, status })) });
+    await load();
+  });
 
   function move(next: string) {
     setSelection(null);
@@ -123,13 +109,13 @@ export default function CalendarPage() {
   };
   const ready = data && bounds && rows[bounds.r1] && data.days[bounds.d1];
   const button = "min-h-[36px] rounded-lg border border-gray-200 dark:border-white/10 px-3 text-sm hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer";
-  const pill = (on: boolean) => `min-h-[32px] px-3 rounded-full text-xs font-medium cursor-pointer ${on ? "bg-amber-500 text-white" : "bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-white/70"}`;
+  const pill = (on: boolean) => `min-h-[32px] px-3 rounded-full text-xs font-medium cursor-pointer ${on ? "bg-primary text-primary-foreground" : "bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-white/70"}`;
 
   return (
     <div className="p-3 sm:p-4 lg:p-6 grid grid-cols-[minmax(0,1fr)] gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Calendrier &amp; tarifs</h1>
-        <button onClick={() => setNewOpen(true)} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 px-4 text-sm font-semibold text-white cursor-pointer">
+        <button onClick={() => setNewOpen(true)} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-primary hover:bg-primary/90 px-4 text-sm font-semibold text-white cursor-pointer">
           <Plus className="w-4 h-4" /> Nouvelle réservation
         </button>
       </div>
@@ -196,7 +182,7 @@ export default function CalendarPage() {
               toDay={data.days[bounds.d1]}
               firstCell={rows[bounds.r0].cells[bounds.d0]}
               booked={rows.slice(bounds.r0, bounds.r1 + 1).some((r) => r.cells.slice(bounds.d0, bounds.d1 + 1).some((c) => c.taken > 0))}
-              onSaved={() => { setPanelOpen(false); setSelection(null); load(); }}
+              onSaved={() => { setPanelOpen(false); setSelection(null); toast.success("Calendrier mis à jour."); load(); }}
             />
           )}
         </DialogContent>
@@ -205,10 +191,11 @@ export default function CalendarPage() {
       <ReservationDetailSheet
         group={booking}
         onOpenChange={(open) => !open && setBooking(null)}
-        onStatusChange={updateStatus}
+        onStatusChange={requestStatus}
         onSaved={reloadBooking}
-        statusSaving={statusSaving}
+        statusSaving={booking ? savingIds.has(booking.id) : false}
       />
+      {statusDialog}
       <NewReservationDialog open={newOpen} onOpenChange={setNewOpen} onCreated={load} />
     </div>
   );
