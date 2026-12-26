@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   const { label, startDate, endDate, targetType, items, price, suiteId, activityId, dayPassId } = body;
 
   if (!label || !startDate || !endDate) {
-    return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    return NextResponse.json({ error: "Des champs obligatoires sont vides." }, { status: 400 });
   }
   if (new Date(endDate) < new Date(startDate)) {
     return NextResponse.json({ error: "endDate must be on or after startDate" }, { status: 400 });
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
 
   // Legacy shape: a single suiteId/activityId/dayPassId with one price.
   if (!price) {
-    return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    return NextResponse.json({ error: "Des champs obligatoires sont vides." }, { status: 400 });
   }
   const targetCount = [suiteId, activityId, dayPassId].filter(Boolean).length;
   if (targetCount !== 1) {

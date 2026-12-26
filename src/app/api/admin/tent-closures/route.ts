@@ -21,13 +21,13 @@ export async function POST(req: NextRequest) {
   };
 
   if (!label || !startDate || !endDate) {
-    return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    return NextResponse.json({ error: "Des champs obligatoires sont vides." }, { status: 400 });
   }
   if (new Date(endDate) < new Date(startDate)) {
     return NextResponse.json({ error: "endDate must be on or after startDate" }, { status: 400 });
   }
   if (!Array.isArray(suiteIds) || suiteIds.length === 0) {
-    return NextResponse.json({ error: "At least one tent is required" }, { status: 400 });
+    return NextResponse.json({ error: "Choisissez au moins une tente." }, { status: 400 });
   }
 
   const { count } = await db.tentClosure.createMany({

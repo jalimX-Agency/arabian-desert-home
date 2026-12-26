@@ -31,13 +31,13 @@ export async function POST(req: NextRequest) {
   const lang = parseReservationLang(rawLang);
 
   if (!firstName || !lastName || !email || !phone) {
-    return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    return NextResponse.json({ error: "Des champs obligatoires sont vides." }, { status: 400 });
   }
   if (!Array.isArray(items) || items.length === 0) {
-    return NextResponse.json({ error: "At least one item is required" }, { status: 400 });
+    return NextResponse.json({ error: "Ajoutez au moins une prestation." }, { status: 400 });
   }
   if (!channel) {
-    return NextResponse.json({ error: "Channel is required" }, { status: 400 });
+    return NextResponse.json({ error: "Choisissez le canal de la réservation." }, { status: 400 });
   }
 
   let priced;

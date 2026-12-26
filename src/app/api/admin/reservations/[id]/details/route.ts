@@ -50,8 +50,8 @@ interface EditBody {
 
 /** Full-detail edit of a reservation — contact info, per-item dates/guests/price, add/remove items.
  *  Distinct from the status-only PATCH on the parent route, which stays untouched for the quick
- *  inline status change. Saving an edit here confirms the reservation and sends the client the
- *  fiche PDF, same as manually confirming — editing details is treated as finalizing them. */
+ *  inline status change. Saving keeps the reservation's status; the updated fiche is emailed only
+ *  when the reservation is confirmed, because that email says so. */
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const deny = await requireAdmin();
   if (deny) return deny;
@@ -60,10 +60,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const { contact, items } = body;
 
   if (!contact.firstName || !contact.lastName || !contact.email || !contact.phone) {
-    return NextResponse.json({ error: "Missing required contact fields" }, { status: 400 });
+    return NextResponse.json({ error: "Indiquez le prénom, le nom, l'email et le téléphone du client." }, { status: 400 });
   }
   if (!Array.isArray(items) || items.filter((i) => !i._delete).length === 0) {
-    return NextResponse.json({ error: "At least one item is required" }, { status: 400 });
+    return NextResponse.json({ error: "Ajoutez au moins une prestation." }, { status: 400 });
   }
 
   const lang = parseReservationLang(contact.lang);
@@ -71,6 +71,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const subtotal = sumMoney(items.filter((i) => !i._delete).map((i) => i.totalAmount));
   // The discount survives an edit of the lines, capped at the new subtotal if lines were removed.
   const existing = await db.reservation.findUnique({ where: { id }, select: { discount: true, discountNote: true } });
+  const lines = await db.booking.findMany({ where: { reservationId: id }, select: { status: true }, orderBy: { createdAt: "asc" } });
+  // Added lines join the reservation in the status it already has.
+  const status = lines.find((l) => l.status !== "cancelled")?.status ?? lines[0]?.status ?? "pending";
   const discount = Math.min(existing?.discount ?? 0, subtotal);
   const totalAmount = roundMoney(subtotal - discount);
 
@@ -117,15 +120,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         totalAmount: roundMoney(item.totalAmount),
         currency: item.currency ?? "MAD",
         ...(item.serviceType === "suite" && item.experiences !== undefined ? { experiences: item.experiences?.slice(0, 500) || null } : {}),
-        // Editing details finalizes the reservation — auto-confirm rather than
-        // leaving it in whatever mixed state it was in before the edit.
-        status: "confirmed",
       };
 
       if (item.id) {
         await tx.booking.update({ where: { id: item.id }, data });
       } else {
-        await tx.booking.create({ data: { ...data, reservationId: id } });
+        await tx.booking.create({ data: { ...data, status, reservationId: id } });
       }
     }
   });
@@ -138,7 +138,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   // PDF generation (cold Chromium boot) can take longer than the edge/proxy holds a
   // request open, so it runs after the response is sent — same fix as the confirm-status route.
-  if (body.notifyClient !== false) after(async () => {
+  if (body.notifyClient !== false && freshItems.every((b) => b.status === "confirmed")) after(async () => {
     try {
       const reservationRef = `ADH-${id.slice(-8).toUpperCase()}`;
       const paidAmount = await reservationPaid(id);

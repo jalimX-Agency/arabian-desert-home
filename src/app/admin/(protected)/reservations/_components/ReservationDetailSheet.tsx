@@ -407,7 +407,7 @@ export function ReservationDetailSheet({
         setError(data.error ?? "L'enregistrement a échoué. Rien n'a été modifié.");
         return;
       }
-      toast.success("Réservation enregistrée.", { description: notifyClient ? "L'email part au client." : undefined });
+      toast.success("Réservation enregistrée.", { description: confirmed && notifyClient ? "L'email part au client." : undefined });
       onSaved();
       onOpenChange(false);
     } catch {
@@ -601,17 +601,20 @@ export function ReservationDetailSheet({
             <p className="text-sm text-gray-500 dark:text-white/60">
               Prestations <span className="ml-1 text-lg font-semibold text-gray-900 dark:text-white tabular-nums">{formatMoney(grandTotal)} {currency}</span>
             </p>
-            <Button onClick={handleSave} disabled={!isValid || saving || (confirmed && !dirty)} className="cursor-pointer">
+            <Button onClick={handleSave} disabled={!isValid || saving || !dirty} className="cursor-pointer">
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-              {confirmed ? "Enregistrer" : "Enregistrer et confirmer"}
+              Enregistrer
             </Button>
           </div>
-          <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-white/60 cursor-pointer">
-            <Checkbox checked={notifyClient} onCheckedChange={(v) => setNotifyClient(v === true)} />
-            Envoyer au client sa fiche mise à jour par email
-          </label>
-          {!confirmed && (
-            <p className="text-xs text-amber-700 dark:text-amber-400">Enregistrer passe la réservation en « Confirmée ».</p>
+          {confirmed ? (
+            <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-white/60 cursor-pointer">
+              <Checkbox checked={notifyClient} onCheckedChange={(v) => setNotifyClient(v === true)} />
+              Envoyer au client sa fiche mise à jour par email
+            </label>
+          ) : (
+            <p className="text-xs text-gray-600 dark:text-white/60">
+              Le statut « {statusLabel[primary.status] ?? primary.status} » ne change pas. Aucun email n&apos;est envoyé.
+            </p>
           )}
         </SheetFooter>
       </SheetContent>
