@@ -70,6 +70,8 @@ export interface ReveillonTent {
 }
 
 export interface ReveillonOffer {
+  /** When these figures were read (ms): the page keeps the most recent ones it has. */
+  asOf: number;
   year: number;
   soiree: { priceEur: number; childPercent: number; seats: number; seatsLeft: number };
   tents: ReveillonTent[];

@@ -44,9 +44,10 @@ export function ReveillonContent({ lang, initialOffer }: { lang: Language; initi
   const [offer, setOffer] = useState(initialOffer);
   const [wizard, setWizard] = useState<{ key: number; formula: "soiree" | "night" | null; tentId?: string }>({ key: 0, formula: null });
 
-  // The page is cached for an hour: refresh seats and tents left as soon as it opens.
+  // The page is cached: refresh seats and tents left as soon as it opens. The answer is cached too, so
+  // it may be older than a page rebuilt by an admin change: keep the most recent.
   useEffect(() => {
-    fetch("/api/reveillon", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((o) => o && setOffer(o)).catch(() => {});
+    fetch("/api/reveillon", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((o) => o && setOffer((now) => (o.asOf >= now.asOf ? o : now))).catch(() => {});
   }, []);
 
   // Signature 2: the programme's gold line fills from 17h30 to midnight as you scroll.
