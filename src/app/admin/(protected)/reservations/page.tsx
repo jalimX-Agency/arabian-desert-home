@@ -12,6 +12,9 @@ import {
   bookingsToCsv,
   sortGroups,
   isGroupPast,
+  matchesStatus,
+  CONFIRMED_PAID,
+  CONFIRMED_UNPAID,
   type SortMode,
   type TimeFilter,
 } from "./_lib/reservation-utils";
@@ -135,7 +138,7 @@ function Reservations() {
   // ── Filtering ──────────────────────────────────────────────────────────
   const searchLower = search.trim().toLowerCase();
   const filtered = bookings.filter((b) => {
-    if (statusFilter !== "all" && b.status !== statusFilter) return false;
+    if (!matchesStatus(b, statusFilter)) return false;
     if (serviceFilter !== "all" && b.serviceType !== serviceFilter) return false;
     if (channelFilter !== "all" && (b.reservation?.channel ?? "website") !== channelFilter) return false;
     if (searchLower) {
@@ -253,9 +256,11 @@ function Reservations() {
         rangeTo={sortMode === "range" ? dateTo : ""}
         pendingActive={statusFilter === "pending"}
         reviewActive={statusFilter === "payment_review"}
+        confirmedActive={timeFilter === "upcoming" && [CONFIRMED_PAID, CONFIRMED_UNPAID].includes(statusFilter) ? statusFilter : null}
         onRange={(r) => { setSortMode("range"); setDateFrom(r.from); setDateTo(r.to); setStatusFilter("all"); setTimeFilter("all"); }}
         onPending={() => { setStatusFilter("pending"); setDateFrom(""); setDateTo(""); setSortMode("checkin"); setTimeFilter("all"); }}
         onReview={() => { setStatusFilter("payment_review"); setDateFrom(""); setDateTo(""); setSortMode("checkin"); setTimeFilter("all"); }}
+        onConfirmed={(filter) => { setStatusFilter(filter); setDateFrom(""); setDateTo(""); setSortMode("checkin"); setTimeFilter("upcoming"); }}
         onClear={clearFilters}
       />
 
