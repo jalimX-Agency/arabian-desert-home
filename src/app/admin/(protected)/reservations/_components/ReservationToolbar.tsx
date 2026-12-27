@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import {
   statusOptions,
   statusLabel,
+  confirmedFilterLabel,
   serviceTypeOptions,
   serviceTypeLabel,
   CHANNELS,
@@ -93,14 +94,15 @@ export function ReservationToolbar({
         </div>
 
         <Select value={statusFilter} onValueChange={onStatusFilterChange}>
-          <SelectTrigger size="sm" className="text-xs w-full md:w-36 bg-white dark:bg-white/5">
+          <SelectTrigger size="sm" className="text-xs w-full md:w-52 bg-white dark:bg-white/5">
             <SelectValue placeholder="Statut" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tous les statuts</SelectItem>
-            {statusOptions.map((s) => (
-              <SelectItem key={s} value={s}>{statusLabel[s] ?? s}</SelectItem>
-            ))}
+            {statusOptions.flatMap((s) => [
+              <SelectItem key={s} value={s}>{s === "confirmed" ? "Confirmée (toutes)" : statusLabel[s] ?? s}</SelectItem>,
+              ...(s === "confirmed" ? Object.entries(confirmedFilterLabel).map(([k, label]) => <SelectItem key={k} value={k}>{label}</SelectItem>) : []),
+            ])}
           </SelectContent>
         </Select>
 

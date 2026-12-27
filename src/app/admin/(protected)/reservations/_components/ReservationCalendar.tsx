@@ -19,7 +19,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   Booking,
   ReservationGroup,
-  statusColors,
+  statusTone,
   bookingCalendarEntries,
 } from "../_lib/reservation-utils";
 
@@ -73,6 +73,11 @@ export function ReservationCalendar({ bookings, groups, onSelect }: ReservationC
         </button>
       </div>
 
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-gray-200 dark:border-white/10 px-5 py-2.5 text-xs text-gray-600 dark:text-white/70">
+        <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded border border-green-700 bg-green-700" /> Confirmée, acompte reçu</span>
+        <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded border border-dashed border-green-600" /> Confirmée, sans acompte</span>
+      </p>
+
       <div className="grid grid-cols-7 border-b border-gray-200 dark:border-white/10 text-xs uppercase tracking-widest text-gray-400">
         {["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map((d) => (
           <div key={d} className="px-2 py-2 text-center">{d}</div>
@@ -110,7 +115,7 @@ export function ReservationCalendar({ bookings, groups, onSelect }: ReservationC
                       if (g) onSelect(g);
                     }}
                     title={`${entry.booking.firstName} ${entry.booking.lastName} — ${entry.label}`}
-                    className={`w-full text-left truncate px-1.5 py-0.5 rounded text-[11px] border cursor-pointer transition-colors hover:opacity-80 ${statusColors[entry.booking.status] ?? "border-gray-200 dark:border-white/20 text-gray-500 dark:text-white/60"}`}
+                    className={`w-full text-left truncate px-1.5 py-0.5 rounded text-[11px] border cursor-pointer transition-colors hover:opacity-80 ${statusTone(entry.booking)}`}
                   >
                     {entry.label === "Arrivée" ? "→ " : entry.label === "Départ" ? "← " : ""}
                     {entry.booking.firstName} {entry.booking.lastName}

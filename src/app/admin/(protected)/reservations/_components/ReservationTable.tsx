@@ -8,7 +8,7 @@ import {
   ReservationGroup,
   statusOptions,
   statusLabel,
-  statusColors,
+  statusTone,
   serviceTypeLabel,
   serviceTypeBadge,
   getServiceName,
@@ -52,9 +52,12 @@ function StatusSelect({ g, saving, onChange, className = "" }: {
       <SelectTrigger
         size="sm"
         aria-label={`Statut de la réservation de ${g.items[0].firstName} ${g.items[0].lastName}`}
-        className={`text-xs border ${same ? statusColors[status] ?? "" : "border-gray-200 dark:border-white/20 text-gray-600 dark:text-white/70"} disabled:opacity-50 disabled:cursor-wait ${className}`}
+        className={`text-xs border ${same ? statusTone(g.items[0]) : "border-gray-200 dark:border-white/20 text-gray-600 dark:text-white/70"} disabled:opacity-50 disabled:cursor-wait ${className}`}
       >
-        <SelectValue />
+        <SelectValue>
+          {!same ? "Statuts différents" : status !== "confirmed" ? statusLabel[status] ?? status
+            : { none: "Confirmée, sans acompte", partial: "Confirmée, acompte reçu", paid: "Confirmée, payée" }[groupPayment(g).state]}
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         {!same && <SelectItem value="mixed" disabled>Statuts différents</SelectItem>}
@@ -67,11 +70,17 @@ function StatusSelect({ g, saving, onChange, className = "" }: {
 function Payment({ g }: { g: ReservationGroup }) {
   const pay = groupPayment(g);
   const currency = g.items[0].currency ?? "MAD";
-  if (pay.state === "none") return null;
+  if (pay.state === "none") {
+    // Only worth saying once confirmed: before that, no advance is expected yet.
+    return g.items[0].status === "confirmed" ? <span className="block text-xs font-medium text-amber-800 dark:text-amber-400">Rien reçu</span> : null;
+  }
   return pay.state === "paid" ? (
     <span className="block text-xs font-medium text-green-700 dark:text-green-400">Payé</span>
   ) : (
-    <span className="block text-xs text-gray-500 dark:text-white/60">Reste {formatMoney(pay.balance)} {currency}</span>
+    <>
+      <span className="block text-xs font-medium text-green-700 dark:text-green-400">Reçu {formatMoney(pay.paid)} {currency}</span>
+      <span className="block text-xs text-gray-500 dark:text-white/60">Reste {formatMoney(pay.balance)} {currency}</span>
+    </>
   );
 }
 
@@ -221,7 +230,7 @@ export function ReservationTable({
                     <Payment g={g} />
                   </td>
                   <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
-                    <StatusSelect g={g} saving={savingIds.has(g.id)} onChange={(s) => onStatusChange(g, s)} className="w-[172px]" />
+                    <StatusSelect g={g} saving={savingIds.has(g.id)} onChange={(s) => onStatusChange(g, s)} className="w-[208px]" />
                   </td>
                   <td className="px-2 py-3.5" onClick={(e) => e.stopPropagation()}>
                     <button

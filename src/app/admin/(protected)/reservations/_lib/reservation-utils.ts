@@ -66,6 +66,32 @@ export const statusColors: Record<string, string> = {
   cancelled: "bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-400 border-red-200 dark:border-red-500/20",
 };
 
+/** A confirmed reservation reads differently once money was received for it. */
+export const CONFIRMED_PAID = "confirmed_paid";
+export const CONFIRMED_UNPAID = "confirmed_unpaid";
+export const confirmedFilterLabel: Record<string, string> = {
+  [CONFIRMED_PAID]: "Confirmée, acompte reçu",
+  [CONFIRMED_UNPAID]: "Confirmée, sans acompte",
+};
+
+const hasPayment = (b: Booking) => (b.reservation?.paid ?? 0) > 0;
+
+/** Whether a line passes the status filter, the two kinds of confirmed included. */
+export function matchesStatus(b: Booking, filter: string): boolean {
+  if (filter === "all") return true;
+  if (filter === CONFIRMED_PAID) return b.status === "confirmed" && hasPayment(b);
+  if (filter === CONFIRMED_UNPAID) return b.status === "confirmed" && !hasPayment(b);
+  return b.status === filter;
+}
+
+/** Status colours: solid green once an advance was received, dashed outline while nothing was. */
+export function statusTone(b: Booking): string {
+  if (b.status !== "confirmed") return statusColors[b.status] ?? "";
+  return hasPayment(b)
+    ? "bg-green-700 dark:bg-green-700 text-white border-green-700 [&_svg]:!text-white"
+    : "bg-white dark:bg-transparent text-green-800 dark:text-green-400 border-dashed border-green-600 dark:border-green-500";
+}
+
 export const serviceTypeOptions = ["suite", "activity", "daypass", "custom"];
 export const serviceTypeLabel: Record<string, string> = {
   suite: "Tente",

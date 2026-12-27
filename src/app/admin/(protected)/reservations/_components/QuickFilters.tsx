@@ -2,7 +2,7 @@
 
 import { addDaysISO, toISODay } from "@/lib/tent-stay";
 import { localDay } from "@/lib/calendar-day";
-import type { Booking } from "../_lib/reservation-utils";
+import { CONFIRMED_PAID, CONFIRMED_UNPAID, groupBookings, isGroupPast, matchesStatus, type Booking } from "../_lib/reservation-utils";
 
 export interface QuickRange {
   key: string;
@@ -18,9 +18,11 @@ export function QuickFilters({
   rangeTo,
   pendingActive,
   reviewActive,
+  confirmedActive,
   onRange,
   onPending,
   onReview,
+  onConfirmed,
   onClear,
 }: {
   bookings: Booking[];
@@ -30,9 +32,12 @@ export function QuickFilters({
   pendingActive: boolean;
   /** "Paiements à vérifier": guests who sent the proof of their advance. */
   reviewActive: boolean;
+  /** Which upcoming confirmed reservations are listed: with or without an advance. */
+  confirmedActive: string | null;
   onRange: (r: QuickRange) => void;
   onPending: () => void;
   onReview: () => void;
+  onConfirmed: (filter: string) => void;
   onClear: () => void;
 }) {
   const today = toISODay(new Date());
@@ -61,6 +66,11 @@ export function QuickFilters({
   const countStatus = (status: string) => new Set(live.filter((b) => b.status === status).map((b) => b.reservation?.id ?? b.id)).size;
   const pending = countStatus("pending");
   const toReview = countStatus("payment_review");
+  const upcoming = (filter: string) => groupBookings(live.filter((b) => matchesStatus(b, filter))).filter((g) => !isGroupPast(g)).length;
+  const confirmed = [
+    { filter: CONFIRMED_UNPAID, label: "Confirmées sans acompte" },
+    { filter: CONFIRMED_PAID, label: "Confirmées avec acompte" },
+  ];
 
   const chip = (on: boolean) =>
     `inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-3 min-h-9 rounded-full text-xs font-medium cursor-pointer transition-colors ${
@@ -83,6 +93,14 @@ export function QuickFilters({
       <button onClick={pendingActive ? onClear : onPending} className={chip(pendingActive)}>
         En attente de confirmation {badge(pending, pendingActive)}
       </button>
+      {confirmed.map(({ filter, label }) => {
+        const on = confirmedActive === filter;
+        return (
+          <button key={filter} onClick={() => (on ? onClear() : onConfirmed(filter))} className={chip(on)}>
+            {label} {badge(upcoming(filter), on)}
+          </button>
+        );
+      })}
       {(toReview > 0 || reviewActive) && (
         <button onClick={reviewActive ? onClear : onReview} className={chip(reviewActive)}>
           Paiements à vérifier {badge(toReview, reviewActive)}
