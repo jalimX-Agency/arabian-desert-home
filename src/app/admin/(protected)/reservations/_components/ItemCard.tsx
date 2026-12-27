@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { serviceTypeOptions, serviceTypeLabel } from "../_lib/reservation-utils";
-import type { EditableItem, ServiceType, Catalog } from "../_lib/item-types";
+import { foreignRate, hasWrongDates, type EditableItem, type ServiceType, type Catalog } from "../_lib/item-types";
 import { MoneyInput } from "@/components/admin/MoneyInput";
 import { formatMoney } from "@/lib/money";
 import { isReveillonPackage, reveillonLine, stayIncludesReveillonNight, withReveillonPackage } from "@/lib/reveillon";
@@ -27,6 +27,7 @@ interface ItemCardProps {
 
 export function ItemCard({ item, catalog, computedPrice, onChange, onRemove }: ItemCardProps) {
   const cancelledByClient = item.status === "cancelled";
+  const rateCurrency = foreignRate(item, catalog);
   return (
     <div className={`rounded-xl border p-4 space-y-3 ${cancelledByClient ? "border-red-200 dark:border-red-500/30 bg-red-50/40 dark:bg-red-500/[0.04]" : "border-gray-200 dark:border-white/10"}`}>
       {reveillonLine(item, "", "fr") && (
@@ -47,7 +48,8 @@ export function ItemCard({ item, catalog, computedPrice, onChange, onRemove }: I
           onValueChange={(v) => onChange({
             serviceType: v as ServiceType, suiteId: "", activityId: "", dayPassId: "",
             // A free line is priced by hand.
-            ...(v === "custom" ? { customPrice: true, guests: 0 } : {}),
+            ...(v === "custom" ? { customPrice: true, guests: 0 }
+              : item.serviceType === "custom" ? { customPrice: false, guests: Math.max(2, item.guests) } : {}),
           })}
         >
           <SelectTrigger size="sm" className="w-40"><SelectValue /></SelectTrigger>
@@ -102,6 +104,7 @@ export function ItemCard({ item, catalog, computedPrice, onChange, onRemove }: I
               <Input type="number" min={1} value={item.quantity} onChange={(e) => onChange({ quantity: Math.max(1, Number(e.target.value)) })} />
             </div>
           </div>
+          {hasWrongDates(item) && <p role="alert" className="text-sm text-red-600 dark:text-red-400">Le départ doit être après l&apos;arrivée.</p>}
           {stayIncludesReveillonNight(item.checkIn, item.checkOut) && (
             <label className="flex items-start gap-2 rounded-lg border border-amber-200 dark:border-amber-500/20 bg-amber-50/60 dark:bg-amber-500/10 p-2.5 cursor-pointer">
               <Checkbox
@@ -166,7 +169,7 @@ export function ItemCard({ item, catalog, computedPrice, onChange, onRemove }: I
         <label className={`flex items-center gap-2 text-xs text-gray-500 dark:text-white/60 cursor-pointer ${item.serviceType === "custom" ? "invisible" : ""}`}>
           <Checkbox
             checked={item.customPrice}
-            onCheckedChange={(v) => onChange({ customPrice: v === true, lockedFromSave: false, totalAmount: v === true ? item.totalAmount : computedPrice(item) })}
+            onCheckedChange={(v) => onChange({ customPrice: v === true, lockedFromSave: false, totalAmount: v !== true ? computedPrice(item) : rateCurrency ? 0 : item.totalAmount })}
           />
           Prix personnalisé
         </label>
@@ -179,11 +182,16 @@ export function ItemCard({ item, catalog, computedPrice, onChange, onRemove }: I
               className="w-32 text-right"
             />
           ) : (
-            <span className="text-amber-600 dark:text-amber-400 font-medium">{formatMoney(item.totalAmount)}</span>
+            <span className="text-amber-600 dark:text-amber-400 font-medium">{rateCurrency ? "—" : formatMoney(item.totalAmount)}</span>
           )}
           <span className="text-xs text-gray-400">{item.currency}</span>
         </div>
       </div>
+      {rateCurrency && (
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          {`Le tarif de cette prestation est en ${rateCurrency}. Cochez « Prix personnalisé » et indiquez le montant en ${item.currency}.`}
+        </p>
+      )}
       {item.lockedFromSave && !item.customPrice && (() => {
         const current = computedPrice({ ...item, lockedFromSave: false });
         return (

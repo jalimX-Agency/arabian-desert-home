@@ -52,7 +52,7 @@ import {
 import {
   Catalog, CatalogSuite, CatalogActivity, CatalogDayPass,
   EditableItem, bookingToEditable, emptyItem, computeItemPrice, applyItemPatch,
-  fetchCatalog, isItemValid, itemToPayload,
+  fetchCatalog, isItemValid, foreignRate, itemToPayload,
 } from "../_lib/item-types";
 import { ItemCard } from "./ItemCard";
 import { formatMoney, sumMoney } from "@/lib/money";
@@ -370,7 +370,7 @@ export function ReservationDetailSheet({
     contact.email.trim() !== "" &&
     contact.phone.trim() !== "" &&
     items.length > 0 &&
-    items.every(isItemValid);
+    items.every((it) => isItemValid(it) && !foreignRate(it, catalog));
 
   async function handleSave() {
     if (!group || !isValid) return;

@@ -138,10 +138,26 @@ export function fetchCatalog(
   fetch("/api/day-passes").then((r) => r.json()).then(setDayPasses).catch(() => {});
 }
 
+/** A tent whose departure is not after its arrival (both typed). */
+export function hasWrongDates(it: EditableItem): boolean {
+  return it.serviceType === "suite" && it.checkIn !== "" && it.checkOut !== "" && it.checkOut <= it.checkIn;
+}
+
+/** The catalogue's currency when it is not the line's: that rate cannot be used, the admin types the
+ *  amount. Null when there is nothing to type (same currency, typed already, or a saved amount). */
+export function foreignRate(it: EditableItem, catalog: Catalog): string | null {
+  if (it.customPrice || it.lockedFromSave) return null;
+  const service = it.serviceType === "suite" ? catalog.suites.find((s) => s.id === it.suiteId)
+    : it.serviceType === "activity" ? catalog.activities.find((a) => a.id === it.activityId)
+    : it.serviceType === "daypass" ? catalog.dayPasses.find((p) => p.id === it.dayPassId)
+    : undefined;
+  return service && service.currency !== it.currency ? service.currency : null;
+}
+
 export function isItemValid(it: EditableItem): boolean {
   if (it.serviceType === "custom") return it.label.trim() !== "";
   return it.serviceType === "suite"
-    ? it.suiteId !== "" && it.checkIn !== "" && it.checkOut !== ""
+    ? it.suiteId !== "" && it.checkIn !== "" && it.checkOut !== "" && !hasWrongDates(it)
     : it.serviceType === "activity"
     ? it.activityId !== "" && it.date !== ""
     : it.dayPassId !== "" && it.date !== "";

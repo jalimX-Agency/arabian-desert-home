@@ -66,6 +66,7 @@ export async function priceCartItem(item: CartItemInput): Promise<PricedItem> {
     // Stored as the calendar day (UTC midnight), whatever time zone the visitor picked it in.
     const checkIn = calendarDay(item.checkIn);
     const checkOut = calendarDay(item.checkOut);
+    if (checkOut <= checkIn) throw new Error("Le départ doit être après l'arrivée.");
     if (!item.allowClosedPeriod && rangeOverlapsClosure(checkIn, checkOut, suite.closures)) {
       throw new Error(`${suite.name} n'est pas disponible sur ces dates`);
     }
