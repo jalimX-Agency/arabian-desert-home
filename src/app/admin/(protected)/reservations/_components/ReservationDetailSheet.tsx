@@ -6,7 +6,7 @@ import { localDay } from "@/lib/calendar-day";
 import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import { Plus, Loader2, FileText, ChevronDown, Copy, Check, ExternalLink, KeyRound, Star, Send, CheckCircle2, XCircle, Phone, MessageCircle, Mail } from "lucide-react";
+import { Plus, Loader2, FileText, ChevronDown, Copy, Check, ExternalLink, KeyRound, Star, Send, CheckCircle2, XCircle, Phone, MessageCircle, Mail, Trash2 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -292,6 +292,8 @@ interface ReservationDetailSheetProps {
   onOpenChange: (open: boolean) => void;
   onStatusChange: (group: ReservationGroup, status: string) => void;
   onSaved: () => void;
+  /** Left out where deleting is not offered (the calendar page). */
+  onDelete?: (group: ReservationGroup) => void;
   statusSaving: boolean;
 }
 
@@ -300,6 +302,7 @@ export function ReservationDetailSheet({
   onOpenChange,
   onStatusChange,
   onSaved,
+  onDelete,
   statusSaving,
 }: ReservationDetailSheetProps) {
   const [suites, setSuites] = useState<CatalogSuite[]>([]);
@@ -310,6 +313,7 @@ export function ReservationDetailSheet({
   const [contact, setContact] = useState({ firstName: "", lastName: "", email: "", phone: "", specialReqs: "", channel: "website", lang: "fr" as string });
   const [currency, setCurrency] = useState("EUR");
   const [items, setItems] = useState<EditableItem[]>([]);
+  const [addedKey, setAddedKey] = useState("");
   const [saving, setSaving] = useState(false);
   // Whether saving emails the guest their updated fiche. Booking platforms tell their own guests.
   const [notifyClient, setNotifyClient] = useState(true);
@@ -359,6 +363,12 @@ export function ReservationDetailSheet({
   }, [currency]);
 
   const grandTotal = useMemo(() => sumMoney(items.map((it) => it.totalAmount)), [items]);
+
+  function addItem() {
+    const item = emptyItem(currency);
+    setItems((prev) => [...prev, item]);
+    setAddedKey(item.key);
+  }
 
   function updateItem(key: string, patch: Partial<EditableItem>) {
     setItems((prev) => prev.map((it) => (it.key === key ? applyItemPatch(it, patch) : it)));
@@ -568,7 +578,7 @@ export function ReservationDetailSheet({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <p className="text-xs uppercase tracking-widest text-gray-400">Prestations ({items.length})</p>
-              <Button variant="outline" size="sm" onClick={() => setItems((prev) => [...prev, emptyItem(currency)])} className="cursor-pointer text-xs">
+              <Button variant="outline" size="sm" onClick={addItem} className="cursor-pointer text-xs">
                 <Plus className="w-3.5 h-3.5" /> Ajouter
               </Button>
             </div>
@@ -577,12 +587,19 @@ export function ReservationDetailSheet({
               <ItemCard
                 key={item.key}
                 item={item}
+                justAdded={item.key === addedKey}
+                startCollapsed={!!item.id && group.items.length > 1}
                 catalog={catalog}
                 computedPrice={(it) => computeItemPrice(it, catalog)}
                 onChange={(patch) => updateItem(item.key, patch)}
                 onRemove={() => setConfirmDeleteKey(item.key)}
               />
             ))}
+            {items.length > 1 && (
+              <Button variant="outline" onClick={addItem} className="w-full border-dashed cursor-pointer">
+                <Plus className="w-3.5 h-3.5" /> Ajouter une prestation
+              </Button>
+            )}
           </div>
 
           <PaymentsSection reservationId={group.id} hasReservation={!!primary.reservation} onChanged={onSaved} />
@@ -592,6 +609,12 @@ export function ReservationDetailSheet({
             {primary.reservation?.accessToken && <ClientLinkRow accessToken={primary.reservation.accessToken} />}
             <ReviewRequestRow group={group} onSent={onSaved} />
           </div>
+
+          {onDelete && (
+            <Button variant="ghost" onClick={() => onDelete(group)} className="cursor-pointer text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-500/10">
+              <Trash2 className="w-4 h-4" /> Supprimer la réservation
+            </Button>
+          )}
         </div>
 
         {/* Always in view: the panel is long and the total changes while editing */}
