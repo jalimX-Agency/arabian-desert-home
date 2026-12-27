@@ -36,6 +36,7 @@ interface Data {
   maxSeats: number;
   tents: { suiteId: string; name: string; left: number; priceEur: number }[];
   rows: Row[];
+  uncounted: { id: string; reservationId: string; name: string; label: string; quantity: number; people: number }[];
 }
 interface Form { onSale: boolean; soireeOpen: boolean; seats: string; priceEur: string; tents: Record<string, string> }
 
@@ -267,6 +268,25 @@ export default function ReveillonAdminPage() {
               : <p className="text-sm text-gray-500 dark:text-gray-400">{dirty ? "Modifications non enregistrées." : "Les réservations déjà faites gardent leur prix."}</p>}
           </div>
         </form>
+      )}
+
+      {data.uncounted.length > 0 && (
+        <section className={`${card} border-amber-300 dark:border-amber-500/40`}>
+          <h2 className="text-base font-semibold text-gray-900 dark:text-white">Lignes écrites à la main, non comptées ({data.uncounted.length})</h2>
+          <p className="mb-3 mt-1 max-w-2xl text-sm text-gray-600 dark:text-gray-400">
+            Elles ressemblent à la soirée mais ne prennent aucune place. Ouvrez la réservation, puis « La compter dans les places ». Ne changez rien si ces personnes dorment au camp.
+          </p>
+          <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+            {data.uncounted.map((u) => (
+              <li key={u.id} className="py-3 text-sm">
+                <Link href={`/admin/reservations?id=${u.reservationId}`} className="font-medium text-gray-900 underline-offset-2 hover:underline dark:text-white">{u.name}</Link>
+                <p className="break-words text-xs text-gray-600 dark:text-gray-400">
+                  {u.label}{u.quantity > 1 && ` × ${u.quantity}`} · {u.people > 0 ? `${u.people} pers.` : "nombre de personnes non indiqué"}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <List title={`Soirée seule (${taken} pers.)`} rows={soiree} empty="Aucune réservation de soirée." />

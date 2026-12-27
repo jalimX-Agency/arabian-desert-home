@@ -27,6 +27,11 @@ export const SOIREE_CHILD_PERCENT = 50;
 
 /** Label of the soirée line on the reservation, fiche and emails; also how seats are counted. */
 export const SOIREE_LABEL = "Réveillon 31 décembre — Soirée (dîner, animation, bûche)";
+/** A soirée-alone line: the only free lines that take a seat. */
+export const isSoireeLine = (item: { serviceType: string; label?: string | null }) => item.serviceType === "custom" && item.label === SOIREE_LABEL;
+/** A free line typed by hand that seems to be the soirée: it takes no seat until it is converted. */
+export const looksLikeSoiree = (label?: string | null) => !!label && label !== SOIREE_LABEL && /soir[ée]e|r[ée]veillon/i.test(label);
+
 /** Label of the one-night seasonal window that prices the tents on 31 Dec. */
 export const REVEILLON_SEASON_LABEL = "Réveillon 31 déc (soirée incluse)";
 

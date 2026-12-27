@@ -3,6 +3,8 @@
 import { localDay } from "@/lib/calendar-day";
 import { formatMoney } from "@/lib/money";
 import { DayPlanCard } from "@/components/admin/DayPlanCard";
+import { LateDepositsCard } from "@/components/admin/LateDepositsCard";
+import type { LateDeposit } from "@/lib/late-deposits";
 import { LeadSourcesCard } from "@/components/admin/LeadSourcesCard";
 
 import { useCallback, useEffect, useState } from "react";
@@ -32,6 +34,7 @@ interface Stats {
   recentMessages: {
     id: string; name: string; email: string; subject: string; createdAt: string; read: boolean;
   }[];
+  lateDeposits: LateDeposit[];
   error?: string;
 }
 
@@ -157,6 +160,8 @@ export default function AdminDashboardPage() {
           {todo.map((t) => <TodoCard key={t.label} {...t} />)}
         </div>
       </section>
+
+      <LateDepositsCard rows={stats.lateDeposits} onChanged={load} />
 
       <DayPlanCard />
 

@@ -43,7 +43,8 @@ export function NewReservationDialog({ open, onOpenChange, onCreated }: NewReser
   const [suites, setSuites] = useState<CatalogSuite[]>([]);
   const [activities, setActivities] = useState<CatalogActivity[]>([]);
   const [dayPasses, setDayPasses] = useState<CatalogDayPass[]>([]);
-  const catalog: Catalog = { suites, activities, dayPasses };
+  const [soireePrice, setSoireePrice] = useState<number | null>(null);
+  const catalog: Catalog = { suites, activities, dayPasses, soireePrice };
 
   const [contact, setContact] = useState({ firstName: "", lastName: "", email: "", phone: "", specialReqs: "" });
   const [channel, setChannel] = useState("");
@@ -56,7 +57,7 @@ export function NewReservationDialog({ open, onOpenChange, onCreated }: NewReser
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => { if (open) fetchCatalog(setSuites, setActivities, setDayPasses); }, [open]);
+  useEffect(() => { if (open) fetchCatalog(setSuites, setActivities, setDayPasses, setSoireePrice); }, [open]);
 
   // Sensible default: OTA platforms handle their own guest comms, so don't notify by default.
   useEffect(() => {
@@ -66,7 +67,7 @@ export function NewReservationDialog({ open, onOpenChange, onCreated }: NewReser
   useEffect(() => {
     setItems((prev) => prev.map((it) => (it.customPrice ? it : { ...it, totalAmount: computeItemPrice(it, catalog) })));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [suites, activities, dayPasses, JSON.stringify(items.map((i) => [i.serviceType, i.suiteId, i.activityId, i.dayPassId, i.checkIn, i.checkOut, i.date, i.guests, i.children, i.quantity]))]);
+  }, [suites, activities, dayPasses, soireePrice, JSON.stringify(items.map((i) => [i.serviceType, i.label, i.suiteId, i.activityId, i.dayPassId, i.checkIn, i.checkOut, i.date, i.guests, i.children, i.quantity]))]);
 
   // Keep every item's displayed currency in sync with the chosen reservation currency.
   useEffect(() => {
