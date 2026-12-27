@@ -8,7 +8,7 @@ import { revalidateLocalized } from "@/lib/revalidate";
 import { getReveillonOffer } from "@/lib/reveillon-offer";
 import { MAX_SOIREE_SEATS, REVEILLON_SALE_TAG, getReveillonSettings, saveReveillonSettings } from "@/lib/reveillon-settings";
 import {
-  FIRST_REVEILLON_YEAR, REVEILLON_PATH, REVEILLON_SEASON_LABEL, SOIREE_LABEL, reveillonNight, reveillonYear, stayIncludesReveillonNight,
+  FIRST_REVEILLON_YEAR, REVEILLON_PATH, REVEILLON_SEASON_LABEL, SOIREE_LABEL, looksLikeSoiree, reveillonNight, reveillonYear, stayIncludesReveillonNight,
 } from "@/lib/reveillon";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ async function nightPrices(year: number): Promise<Map<string, number>> {
 /** Everything the New Year's Eve admin page shows for one year: settings, seats, tents and who booked. */
 async function overview(year: number) {
   const night = calendarDay(reveillonNight(year));
-  const [{ settings, saved }, offer, own, previous, lines] = await Promise.all([
+  const [{ settings, saved }, offer, own, previous, lines, typed] = await Promise.all([
     getReveillonSettings(year),
     getReveillonOffer(year),
     nightPrices(year),
@@ -41,6 +41,15 @@ async function overview(year: number) {
         ],
       },
       include: { suite: { select: { name: true } }, reservation: { select: { id: true, firstName: true, lastName: true, phone: true } } },
+      orderBy: { createdAt: "asc" },
+    }),
+    // Free lines typed by hand for that night (or with no date, that year): narrowed below.
+    db.booking.findMany({
+      where: {
+        status: { not: "cancelled" }, serviceType: "custom", transportId: null, NOT: { label: SOIREE_LABEL },
+        OR: [{ date: night }, { date: null, createdAt: { gte: new Date(Date.UTC(year, 0, 1)), lt: new Date(Date.UTC(year + 1, 0, 1)) } }],
+      },
+      include: { reservation: { select: { id: true, firstName: true, lastName: true } } },
       orderBy: { createdAt: "asc" },
     }),
   ]);
@@ -78,6 +87,15 @@ async function overview(year: number) {
       priceEur: own.get(t.suiteId) ?? previous.get(t.suiteId) ?? t.priceEur,
     })),
     rows,
+    /** Seem to be the soirée but take no seat: the admin converts them, or leaves them. */
+    uncounted: typed.filter((l) => looksLikeSoiree(l.label)).map((l) => ({
+      id: l.id,
+      reservationId: l.reservation?.id ?? l.id,
+      name: `${l.reservation?.firstName ?? l.firstName} ${l.reservation?.lastName ?? l.lastName}`.trim(),
+      label: l.label ?? "",
+      quantity: l.quantity,
+      people: l.guests + l.children,
+    })),
   };
 }
 

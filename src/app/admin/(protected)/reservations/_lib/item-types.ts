@@ -1,6 +1,7 @@
 import { peopleTotal } from "@/lib/devis-pricing";
 import { localDay } from "@/lib/calendar-day";
 import { format } from "date-fns";
+import { SOIREE_CHILD_PERCENT, isSoireeLine } from "@/lib/reveillon";
 import { priceForDate, nightlyTotal } from "@/lib/seasonal-price";
 import type { Booking } from "./reservation-utils";
 
@@ -13,6 +14,8 @@ export interface Catalog {
   suites: CatalogSuite[];
   activities: CatalogActivity[];
   dayPasses: CatalogDayPass[];
+  /** New Year's Eve soirée alone, per adult in EUR; missing until loaded (quotes do not use it). */
+  soireePrice?: number | null;
 }
 
 export function toWindows(sp: SeasonalWindow[] | undefined) {
@@ -67,7 +70,7 @@ export function bookingToEditable(b: Booking): EditableItem {
     totalAmount: b.totalAmount,
     currency: b.currency ?? "MAD",
     // A free line has no catalogue rate: its amount is always the typed one.
-    customPrice: b.serviceType === "custom",
+    customPrice: b.serviceType === "custom" && !isSoireeLine(b),
     lockedFromSave: true,
     label: b.label ?? "",
     status: b.status,
@@ -125,6 +128,9 @@ export function computeItemPrice(item: EditableItem, catalog: Catalog): number {
     const unit = priceForDate(pass.price, toWindows(pass.seasonalPrices), new Date(item.date));
     return peopleTotal(unit, item.guests, item.children, pass.childPricePercent);
   }
+  if (isSoireeLine(item) && catalog.soireePrice && item.currency === "EUR") {
+    return peopleTotal(catalog.soireePrice, item.guests, item.children, SOIREE_CHILD_PERCENT);
+  }
   return item.totalAmount;
 }
 
@@ -132,10 +138,12 @@ export function fetchCatalog(
   setSuites: (v: CatalogSuite[]) => void,
   setActivities: (v: CatalogActivity[]) => void,
   setDayPasses: (v: CatalogDayPass[]) => void,
+  setSoireePrice?: (v: number) => void,
 ) {
   fetch("/api/suites").then((r) => r.json()).then(setSuites).catch(() => {});
   fetch("/api/activities?all=1").then((r) => r.json()).then(setActivities).catch(() => {});
   fetch("/api/day-passes").then((r) => r.json()).then(setDayPasses).catch(() => {});
+  if (setSoireePrice) fetch("/api/reveillon").then((r) => r.json()).then((o) => setSoireePrice(o.soiree.priceEur)).catch(() => {});
 }
 
 /** A tent whose departure is not after its arrival (both typed). */
@@ -150,6 +158,7 @@ export function foreignRate(it: EditableItem, catalog: Catalog): string | null {
   const service = it.serviceType === "suite" ? catalog.suites.find((s) => s.id === it.suiteId)
     : it.serviceType === "activity" ? catalog.activities.find((a) => a.id === it.activityId)
     : it.serviceType === "daypass" ? catalog.dayPasses.find((p) => p.id === it.dayPassId)
+    : isSoireeLine(it) ? { currency: "EUR" }
     : undefined;
   return service && service.currency !== it.currency ? service.currency : null;
 }

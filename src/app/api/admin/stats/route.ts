@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
+import { lateDeposits } from "@/lib/late-deposits";
 
 function getServiceName(b: {
   serviceType: string;
@@ -30,6 +31,7 @@ export async function GET() {
       totalActivities,
       bookings,
       recentMessages,
+      late,
     ] = await Promise.all([
       db.contactMessage.count({ where: { read: false } }),
       db.contactMessage.count(),
@@ -60,6 +62,7 @@ export async function GET() {
         take: 5,
         orderBy: { createdAt: "desc" },
       }),
+      lateDeposits(),
     ]);
 
     // Group line-item bookings back into one reservation per customer submission —
@@ -109,6 +112,7 @@ export async function GET() {
       totalActivities,
       recentBookings,
       recentMessages,
+      lateDeposits: late,
     });
   } catch {
     return NextResponse.json({
@@ -123,6 +127,7 @@ export async function GET() {
       totalActivities: 0,
       recentBookings: [],
       recentMessages: [],
+      lateDeposits: [],
       error: "Base de données temporairement indisponible",
     });
   }

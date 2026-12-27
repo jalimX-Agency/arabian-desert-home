@@ -308,7 +308,8 @@ export function ReservationDetailSheet({
   const [suites, setSuites] = useState<CatalogSuite[]>([]);
   const [activities, setActivities] = useState<CatalogActivity[]>([]);
   const [dayPasses, setDayPasses] = useState<CatalogDayPass[]>([]);
-  const catalog: Catalog = { suites, activities, dayPasses };
+  const [soireePrice, setSoireePrice] = useState<number | null>(null);
+  const catalog: Catalog = { suites, activities, dayPasses, soireePrice };
 
   const [contact, setContact] = useState({ firstName: "", lastName: "", email: "", phone: "", specialReqs: "", channel: "website", lang: "fr" as string });
   const [currency, setCurrency] = useState("EUR");
@@ -324,7 +325,7 @@ export function ReservationDetailSheet({
   const [loaded, setLoaded] = useState("");
   const dirty = group !== null && loaded !== "" && JSON.stringify([contact, currency, items]) !== loaded;
 
-  useEffect(() => { fetchCatalog(setSuites, setActivities, setDayPasses); }, []);
+  useEffect(() => { fetchCatalog(setSuites, setActivities, setDayPasses, setSoireePrice); }, []);
 
   useEffect(() => {
     if (!group) return;
@@ -355,7 +356,7 @@ export function ReservationDetailSheet({
       prev.map((it) => (it.customPrice || it.lockedFromSave ? it : { ...it, totalAmount: computeItemPrice(it, catalog) }))
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [suites, activities, dayPasses, JSON.stringify(items.map((i) => [i.serviceType, i.suiteId, i.activityId, i.dayPassId, i.checkIn, i.checkOut, i.date, i.guests, i.children, i.quantity]))]);
+  }, [suites, activities, dayPasses, soireePrice, JSON.stringify(items.map((i) => [i.serviceType, i.label, i.suiteId, i.activityId, i.dayPassId, i.checkIn, i.checkOut, i.date, i.guests, i.children, i.quantity]))]);
 
   // Keep every item's displayed currency in sync with the chosen reservation currency.
   useEffect(() => {
