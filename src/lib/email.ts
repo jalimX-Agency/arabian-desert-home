@@ -1314,13 +1314,39 @@ export interface DepositRequestEmail {
   deposit: number;
   manageUrl: string;
   nonRefundable: boolean;
+  /** The advance was already asked for: remind instead of announcing. */
+  reminder?: boolean;
 }
+
+/** Same email, sent again by the admin when the advance has not arrived. */
+const DEPOSIT_REMINDER_I18N: Record<ReservationLang, Pick<DepositStrings, "subject" | "banner" | "intro">> = {
+  fr: {
+    subject: "Votre réservation attend son acompte",
+    banner: "Rappel : acompte en attente",
+    intro: "Nous n'avons pas encore reçu l'<strong>acompte de 50 %</strong> qui confirme votre réservation. Souhaitez-vous toujours venir ? Sans nouvelles de votre part, nous ne pourrons pas garder vos places. Si vous venez d'effectuer le virement, envoyez-nous simplement le justificatif.",
+  },
+  en: {
+    subject: "Your booking is waiting for its advance payment",
+    banner: "Reminder: advance payment pending",
+    intro: "We have not yet received the <strong>50% advance payment</strong> that confirms your booking. Would you still like to come? If we do not hear from you, we will not be able to keep your places. If you have just made the transfer, simply send us the proof.",
+  },
+  es: {
+    subject: "Su reserva está pendiente del anticipo",
+    banner: "Recordatorio: anticipo pendiente",
+    intro: "Todavía no hemos recibido el <strong>anticipo del 50 %</strong> que confirma su reserva. ¿Sigue queriendo venir? Si no tenemos noticias suyas, no podremos guardar sus plazas. Si acaba de hacer la transferencia, envíenos simplemente el justificante.",
+  },
+  it: {
+    subject: "La sua prenotazione è in attesa dell'acconto",
+    banner: "Promemoria: acconto in attesa",
+    intro: "Non abbiamo ancora ricevuto l'<strong>acconto del 50%</strong> che conferma la sua prenotazione. Desidera ancora venire? Senza sue notizie non potremo tenere i suoi posti. Se ha appena effettuato il bonifico, ci invii semplicemente la ricevuta.",
+  },
+};
 
 /** Tells the guest their request is accepted and asks for the 50 % advance, with the link to their page (bank details + proof upload). */
 export async function sendDepositRequestEmail(o: DepositRequestEmail) {
-  const t = DEPOSIT_I18N[o.lang];
+  const t = { ...DEPOSIT_I18N[o.lang], ...(o.reminder ? DEPOSIT_REMINDER_I18N[o.lang] : {}) };
   const money = (n: number) => `${formatMoney(n, o.lang)} ${o.currency}`;
-  await resend.emails.send({
+  const { error } = await resend.emails.send({
     from: FROM,
     replyTo: REPLY_TO,
     to: o.to,
@@ -1357,6 +1383,7 @@ export async function sendDepositRequestEmail(o: DepositRequestEmail) {
       </div>
     `,
   });
+  if (error) throw new Error(error.message);
 }
 
 /** Tells the admin a guest sent the proof of their advance, so it can be checked and the reservation confirmed. */

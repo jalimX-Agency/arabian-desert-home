@@ -26,6 +26,22 @@ export interface LateDeposit {
   currency: string;
   /** wa.me link with the reminder already written in the guest's language. */
   whatsapp: string | null;
+  /** When the last reminder email left, ISO; null if none did. */
+  emailedAt: string | null;
+}
+
+const reminderKey = (id: string) => `deposit-reminder:${id}`;
+
+/** Last reminder email of each reservation, by reservation id. */
+export async function lastReminders(ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db.siteSetting.findMany({ where: { key: { in: ids.map(reminderKey) } } });
+  return new Map(rows.map((r) => [r.key.slice(reminderKey("").length), r.value]));
+}
+
+export async function saveReminder(id: string, sentAt: string): Promise<void> {
+  const key = reminderKey(id);
+  await db.siteSetting.upsert({ where: { key }, create: { key, value: sentAt }, update: { value: sentAt } });
 }
 
 const REMINDER: Record<ReservationLang, (name: string, ref: string, amount: string, url: string) => string> = {
@@ -54,7 +70,7 @@ export async function lateDeposits(now = Date.now()): Promise<LateDeposit[]> {
   });
   const today = Math.floor(now / DAY) * DAY;
 
-  return rows
+  const late = rows
     .map((r): LateDeposit => {
       const main = r.items.find((i) => i.serviceType === "suite") ?? r.items.find((i) => i.serviceType !== "custom") ?? r.items[0];
       const days = r.items.flatMap((i) => i.checkIn ?? i.date ?? []).map((d) => d.getTime());
@@ -74,8 +90,12 @@ export async function lateDeposits(now = Date.now()): Promise<LateDeposit[]> {
         waitingDays: Math.floor((now - Math.max(...r.items.map((i) => i.updatedAt.getTime()))) / DAY),
         due, currency: r.currency,
         whatsapp: wa && `${wa}?text=${encodeURIComponent(text)}`,
+        emailedAt: null,
       };
     })
     .filter((r) => r.due > 0 && r.waitingDays >= (r.daysToArrival !== null && r.daysToArrival <= SOON_DAYS ? 1 : LATE_AFTER_DAYS))
     .sort((a, b) => (a.day ?? "9999").localeCompare(b.day ?? "9999"));
+
+  const reminded = await lastReminders(late.map((r) => r.id));
+  return late.map((r) => ({ ...r, emailedAt: reminded.get(r.id) ?? null }));
 }
