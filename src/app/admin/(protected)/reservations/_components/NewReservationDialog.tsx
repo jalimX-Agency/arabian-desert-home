@@ -27,7 +27,7 @@ import { formatMoney, sumMoney } from "@/lib/money";
 import { RESERVATION_LANGS, RESERVATION_LANG_LABEL, type ReservationLang } from "@/lib/reservation-lang";
 import {
   Catalog, CatalogSuite, CatalogActivity, CatalogDayPass,
-  EditableItem, emptyItem, computeItemPrice, fetchCatalog, isItemValid, itemToPayload,
+  EditableItem, emptyItem, computeItemPrice, fetchCatalog, isItemValid, foreignRate, itemToPayload,
 } from "../_lib/item-types";
 import { ItemCard } from "./ItemCard";
 
@@ -76,7 +76,7 @@ export function NewReservationDialog({ open, onOpenChange, onCreated }: NewReser
     setItems((prev) => prev.map((it) => (it.key === key ? { ...it, ...patch } : it)));
   }
 
-  const grandTotal = sumMoney(items.map((it) => it.totalAmount));
+  const grandTotal = sumMoney(items.map((it) => (foreignRate(it, catalog) ? 0 : it.totalAmount)));
 
   const isValid =
     contact.firstName.trim() !== "" &&
@@ -85,12 +85,13 @@ export function NewReservationDialog({ open, onOpenChange, onCreated }: NewReser
     contact.phone.trim() !== "" &&
     channel !== "" &&
     items.length > 0 &&
-    items.every(isItemValid);
+    items.every((it) => isItemValid(it) && !foreignRate(it, catalog));
 
   const missing =
     [contact.firstName, contact.lastName].some((v) => v.trim() === "") ? "Indiquez le prénom et le nom du client."
     : [contact.email, contact.phone].some((v) => v.trim() === "") ? "Indiquez l'email et le téléphone du client."
     : channel === "" ? "Choisissez d'où vient la réservation (canal)."
+    : items.some((it) => foreignRate(it, catalog)) ? `Indiquez le prix de chaque prestation en ${currency}.`
     : "Complétez les prestations : service, dates et personnes.";
 
   function resetForm() {
@@ -207,7 +208,7 @@ export function NewReservationDialog({ open, onOpenChange, onCreated }: NewReser
             </div>
             {currency !== "EUR" && (
               <p className="text-xs text-amber-600 dark:text-amber-400">
-                Les prix des prestations sont calculés dans la devise du catalogue (généralement EUR) — vérifiez et ajustez-les si besoin pour cette devise.
+                Les tarifs du catalogue sont en EUR : indiquez vous-même le prix de chaque prestation dans cette devise.
               </p>
             )}
             <div>

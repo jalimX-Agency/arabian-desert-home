@@ -66,6 +66,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ error: "Ajoutez au moins une prestation." }, { status: 400 });
   }
 
+  if (items.some((i) => !i._delete && i.serviceType === "suite" && (!i.checkIn || !i.checkOut || calendarDay(i.checkOut) <= calendarDay(i.checkIn)))) {
+    return NextResponse.json({ error: "Le départ doit être après l'arrivée." }, { status: 400 });
+  }
+
   const lang = parseReservationLang(contact.lang);
   const currency = items.find((i) => !i._delete)?.currency ?? "MAD";
   const subtotal = sumMoney(items.filter((i) => !i._delete).map((i) => i.totalAmount));

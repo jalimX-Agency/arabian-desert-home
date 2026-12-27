@@ -1,13 +1,32 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
-import { priceCartItem, type CartItemInput } from "@/lib/reservation-item";
+import { priceCartItem, type CartItemInput, type PricedItem } from "@/lib/reservation-item";
+import { calendarDay } from "@/lib/calendar-day";
 import { sendReservationConfirmation, sendReservationConfirmedEmail, reservationManageUrl } from "@/lib/email";
 import { buildFicheHtml, generateFichePdf } from "@/lib/fiche-pdf";
 import { parseReservationLang } from "@/lib/reservation-lang";
 import { roundMoney, sumMoney } from "@/lib/money";
 
 export const maxDuration = 60;
+
+type AdminItem = Omit<CartItemInput, "serviceType"> & {
+  serviceType: CartItemInput["serviceType"] | "custom";
+  customPrice?: boolean; totalAmount?: number; label?: string;
+};
+
+/** A free line (transfer, decoration…): typed by the admin, with no catalogue price. Kept out of
+ *  priceCartItem, which the public site also uses. */
+function freeLine(item: AdminItem, currency: string): PricedItem {
+  const label = item.label?.trim().slice(0, 200);
+  if (!label) throw new Error("Donnez un nom à chaque prestation.");
+  return {
+    serviceType: "custom", suiteId: null, activityId: null, dayPassId: null,
+    checkIn: null, checkOut: null, date: item.date ? calendarDay(item.date) : null,
+    quantity: Math.max(1, item.quantity ?? 1), guests: item.guests ?? 0, children: item.children ?? 0,
+    experiences: null, totalAmount: roundMoney(Math.max(0, Number(item.totalAmount) || 0)), currency, label,
+  };
+}
 
 /** Manual reservation creation for the admin panel — phone/WhatsApp/OTA bookings that
  *  didn't come through the public site's wizard. Reuses the same seasonal-aware
@@ -24,7 +43,7 @@ export async function POST(req: NextRequest) {
     firstName?: string; lastName?: string; email?: string; phone?: string;
     specialReqs?: string; channel?: string; status?: string; notifyClient?: boolean;
     currency?: string;
-    items?: (CartItemInput & { customPrice?: boolean; totalAmount?: number })[];
+    items?: AdminItem[];
     /** Language of the guest's emails and fiche (fr | en | es | it). */
     lang?: string;
   };
@@ -46,10 +65,21 @@ export async function POST(req: NextRequest) {
     // period — the admin already knows what they're doing when entering one manually —
     // and can be recorded in a currency other than the catalog item's own.
     priced = await Promise.all(
-      items.map((item) => priceCartItem({ ...item, allowClosedPeriod: true, currencyOverride: requestedCurrency }))
+      items.map((item) => item.serviceType === "custom"
+        ? freeLine(item, requestedCurrency ?? "EUR")
+        : priceCartItem({ ...item, serviceType: item.serviceType, allowClosedPeriod: true }))
     );
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Invalid item" }, { status: 400 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : "Une prestation est incomplète." }, { status: 400 });
+  }
+
+  // Another currency than the catalogue's: 170 EUR must never be saved as 170 MAD.
+  const typed = (i: number) => items[i].customPrice && Number.isFinite(items[i].totalAmount);
+  if (requestedCurrency) {
+    if (priced.some((p, i) => p.currency !== requestedCurrency && !typed(i))) {
+      return NextResponse.json({ error: `Indiquez le prix de chaque prestation en ${requestedCurrency}.` }, { status: 400 });
+    }
+    priced.forEach((p) => { p.currency = requestedCurrency; });
   }
 
   // A price typed by the admin wins over the catalogue price: this route is admin-only,
@@ -88,6 +118,7 @@ export async function POST(req: NextRequest) {
           guests: p.guests,
           children: p.children,
           experiences: p.experiences,
+          label: p.label ?? null,
           specialReqs: specialReqs || null,
           totalAmount: p.totalAmount,
           currency: p.currency,
