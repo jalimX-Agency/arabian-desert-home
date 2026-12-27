@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CalendarSearch, Trash2 } from "lucide-react";
+import { CalendarSearch } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,8 +9,6 @@ import {
   statusOptions,
   statusLabel,
   statusTone,
-  serviceTypeLabel,
-  serviceTypeBadge,
   getServiceName,
   formatDateCellText,
   groupTotalAmount,
@@ -39,7 +37,6 @@ interface ReservationTableProps {
   someSelected: boolean;
   onRowClick: (g: ReservationGroup) => void;
   onStatusChange: (g: ReservationGroup, status: string) => void;
-  onDelete: (g: ReservationGroup) => void;
 }
 
 function StatusSelect({ g, saving, onChange, className = "" }: {
@@ -97,11 +94,6 @@ function Service({ g }: { g: ReservationGroup }) {
   return (
     <>
       <p className="text-gray-900 dark:text-white line-clamp-2">
-        {main.serviceType !== "custom" && (
-          <span className={`mr-1.5 inline-block rounded-full px-2 py-0.5 align-middle text-xs font-medium ${serviceTypeBadge[main.serviceType] ?? ""}`}>
-            {serviceTypeLabel[main.serviceType] ?? main.serviceType}
-          </span>
-        )}
         {getServiceName(main)}
       </p>
       {others.length > 0 && (
@@ -115,7 +107,7 @@ function Service({ g }: { g: ReservationGroup }) {
 
 export function ReservationTable({
   groups, loading, filtered, onClearFilters, selectedIds, savingIds, onToggleOne, onToggleAll,
-  allSelected, someSelected, onRowClick, onStatusChange, onDelete,
+  allSelected, someSelected, onRowClick, onStatusChange,
 }: ReservationTableProps) {
   const selectAllRef = useRef<HTMLInputElement>(null);
   const [limit, setLimit] = useState(PAGE);
@@ -198,7 +190,6 @@ export function ReservationTable({
               <th className="px-4 py-3 font-medium">Pers.</th>
               <th className="px-4 py-3 text-right font-medium">Montant</th>
               <th className="px-4 py-3 font-medium">Statut</th>
-              <th className="px-2 py-3"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
@@ -223,7 +214,7 @@ export function ReservationTable({
                     {formatDateCellText(groupMainItem(g))}
                     {past && <span className="block text-xs text-gray-500 dark:text-white/50">Passée</span>}
                   </td>
-                  <td className="max-w-[260px] px-4 py-3.5"><Service g={g} /></td>
+                  <td className="min-w-[200px] max-w-[320px] px-4 py-3.5"><Service g={g} /></td>
                   <td className="whitespace-nowrap px-4 py-3.5 text-gray-600 dark:text-white/70">{people(g).text}</td>
                   <td className="whitespace-nowrap px-4 py-3.5 text-right font-medium text-gray-900 dark:text-white tabular-nums">
                     {formatMoney(groupTotalAmount(g))} {b.currency ?? "MAD"}
@@ -231,16 +222,6 @@ export function ReservationTable({
                   </td>
                   <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
                     <StatusSelect g={g} saving={savingIds.has(g.id)} onChange={(s) => onStatusChange(g, s)} className="w-[208px]" />
-                  </td>
-                  <td className="px-2 py-3.5" onClick={(e) => e.stopPropagation()}>
-                    <button
-                      onClick={() => onDelete(g)}
-                      aria-label={`Supprimer la réservation de ${name}`}
-                      title="Supprimer"
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10 transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
                   </td>
                 </tr>
               );

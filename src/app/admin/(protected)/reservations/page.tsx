@@ -8,29 +8,19 @@ import {
   Booking,
   ReservationGroup,
   groupBookings,
-  earliestDate,
   bookingsToCsv,
-  sortGroups,
-  isGroupPast,
-  matchesStatus,
-  CONFIRMED_PAID,
-  CONFIRMED_UNPAID,
-  type SortMode,
-  type TimeFilter,
+  filterGroups,
+  NO_FILTERS,
+  type ListFilters,
 } from "./_lib/reservation-utils";
-import { ReservationActions, ReservationToolbar } from "./_components/ReservationToolbar";
+import { ActiveFilters, ExportMenu, NewReservationButton, ReservationTabs, ReservationToolbar } from "./_components/ReservationToolbar";
 import { ReservationTable } from "./_components/ReservationTable";
-import { ReservationCalendar } from "./_components/ReservationCalendar";
 import { ReservationDetailSheet } from "./_components/ReservationDetailSheet";
 import { NewReservationDialog } from "./_components/NewReservationDialog";
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
 import { useStatusChange } from "./_components/useStatusChange";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { refreshAdminCounts } from "@/lib/admin-counts";
-import { reservationReference } from "@/lib/deposit";
-import { QuickFilters } from "./_components/QuickFilters";
-import { DayPlanCard } from "@/components/admin/DayPlanCard";
-import { parseISODay } from "@/lib/tent-stay";
 
 export default function ReservationsPage() {
   return <Suspense><Reservations /></Suspense>;
@@ -41,15 +31,8 @@ function Reservations() {
   const [loading, setLoading] = useState(true);
   const [exportingPdf, setExportingPdf] = useState(false);
 
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [serviceFilter, setServiceFilter] = useState("all");
-  const [channelFilter, setChannelFilter] = useState("all");
-  const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
-  const [sortMode, setSortMode] = useState<SortMode>("reservationDate");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
-  const [view, setView] = useState<"table" | "calendar">("table");
+  const [filters, setFilters] = useState<ListFilters>(NO_FILTERS);
+  const changeFilters = (patch: Partial<ListFilters>) => setFilters((f) => ({ ...f, ...patch }));
 
   const [selected, setSelected] = useState<ReservationGroup | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -82,7 +65,7 @@ function Reservations() {
   const linkedId = params.get("id");
   const linkedStatus = params.get("status");
   useEffect(() => {
-    if (linkedStatus) { clearFilters(); setStatusFilter(linkedStatus); }
+    if (linkedStatus) setFilters({ ...NO_FILTERS, status: linkedStatus });
   }, [linkedStatus]);
   useEffect(() => {
     if (!linkedId || loading) return;
@@ -124,46 +107,10 @@ function Reservations() {
     await load();
   }
 
-  function clearFilters() {
-    setSearch("");
-    setStatusFilter("all");
-    setServiceFilter("all");
-    setChannelFilter("all");
-    setTimeFilter("all");
-    setSortMode("reservationDate");
-    setDateFrom("");
-    setDateTo("");
-  }
+  const clearFilters = () => setFilters(NO_FILTERS);
 
-  // ── Filtering ──────────────────────────────────────────────────────────
-  const searchLower = search.trim().toLowerCase();
-  const filtered = bookings.filter((b) => {
-    if (!matchesStatus(b, statusFilter)) return false;
-    if (serviceFilter !== "all" && b.serviceType !== serviceFilter) return false;
-    if (channelFilter !== "all" && (b.reservation?.channel ?? "website") !== channelFilter) return false;
-    if (searchLower) {
-      const haystack = `${b.firstName} ${b.lastName} ${b.email} ${b.phone ?? ""} ${reservationReference(b.reservation?.id ?? b.id)}`.toLowerCase();
-      if (!haystack.includes(searchLower)) return false;
-    }
-    if (sortMode === "range" && (dateFrom || dateTo)) {
-      const d = earliestDate(b);
-      if (!d) return false;
-      // Both sides are local calendar days (earliestDate gives the day at local midnight).
-      const fromDay = parseISODay(dateFrom);
-      const toDay = parseISODay(dateTo);
-      if (fromDay && d < fromDay) return false;
-      if (toDay && d > toDay) return false;
-    }
-    return true;
-  });
-
-  const groupsAllTime = groupBookings(filtered);
-  const groups = sortGroups(
-    timeFilter === "all"
-      ? groupsAllTime
-      : groupsAllTime.filter((g) => (timeFilter === "past" ? isGroupPast(g) : !isGroupPast(g))),
-    sortMode
-  );
+  const allGroups = groupBookings(bookings);
+  const groups = filterGroups(allGroups, filters);
 
   const allFilteredSelected = groups.length > 0 && groups.every((g) => selectedIds.has(g.id));
   const someFilteredSelected = groups.some((g) => selectedIds.has(g.id));
@@ -227,100 +174,59 @@ function Reservations() {
     }
   }
 
-  const hasFilters = !!searchLower || [statusFilter, serviceFilter, channelFilter, timeFilter].some((v) => v !== "all")
-    || (sortMode === "range" && !!(dateFrom || dateTo));
-
-  const selectedRows = () => bookings.filter((b) => selectedIds.has(b.reservation?.id ?? b.id));
+  const hasFilters = !!filters.search.trim() || [filters.status, filters.service, filters.channel, filters.period].some((v) => v !== "all");
+  const shownRows = () => groups.flatMap((g) => g.items);
+  const selectedRows = () => allGroups.filter((g) => selectedIds.has(g.id)).flatMap((g) => g.items);
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-4">
       <PageHeader title="Réservations">
-        <ReservationActions
-          view={view}
-          onViewChange={setView}
-          selectedCount={selectedIds.size}
-          onExportSelected={() => downloadCsv(selectedRows())}
-          onExportAllFiltered={() => downloadCsv(filtered)}
-          onExportSelectedPdf={() => downloadPdf(selectedRows(), "selection")}
-          onExportAllFilteredPdf={() => downloadPdf(filtered, "filtered")}
-          exportingPdf={exportingPdf}
-          onNewReservation={() => setNewDialogOpen(true)}
-        />
+        <ExportMenu label="Exporter" busy={exportingPdf} onCsv={() => downloadCsv(shownRows())} onPdf={() => downloadPdf(shownRows(), "filtered")} />
+        <NewReservationButton onClick={() => setNewDialogOpen(true)} />
       </PageHeader>
 
-      <DayPlanCard defaultOpen={false} />
-
-      <QuickFilters
-        bookings={bookings}
-        rangeFrom={sortMode === "range" ? dateFrom : ""}
-        rangeTo={sortMode === "range" ? dateTo : ""}
-        pendingActive={statusFilter === "pending"}
-        reviewActive={statusFilter === "payment_review"}
-        confirmedActive={timeFilter === "upcoming" && [CONFIRMED_PAID, CONFIRMED_UNPAID].includes(statusFilter) ? statusFilter : null}
-        onRange={(r) => { setSortMode("range"); setDateFrom(r.from); setDateTo(r.to); setStatusFilter("all"); setTimeFilter("all"); }}
-        onPending={() => { setStatusFilter("pending"); setDateFrom(""); setDateTo(""); setSortMode("checkin"); setTimeFilter("all"); }}
-        onReview={() => { setStatusFilter("payment_review"); setDateFrom(""); setDateTo(""); setSortMode("checkin"); setTimeFilter("all"); }}
-        onConfirmed={(filter) => { setStatusFilter(filter); setDateFrom(""); setDateTo(""); setSortMode("checkin"); setTimeFilter("upcoming"); }}
-        onClear={clearFilters}
-      />
-
-      <ReservationToolbar
-        search={search}
-        onSearchChange={setSearch}
-        statusFilter={statusFilter}
-        onStatusFilterChange={setStatusFilter}
-        serviceFilter={serviceFilter}
-        onServiceFilterChange={setServiceFilter}
-        channelFilter={channelFilter}
-        onChannelFilterChange={setChannelFilter}
-        timeFilter={timeFilter}
-        onTimeFilterChange={setTimeFilter}
-        sortMode={sortMode}
-        onSortModeChange={setSortMode}
-        dateFrom={dateFrom}
-        onDateFromChange={setDateFrom}
-        dateTo={dateTo}
-        onDateToChange={setDateTo}
-      />
+      <ReservationTabs filters={filters} onChange={changeFilters} count={(status) => filterGroups(allGroups, { ...filters, status }).length} />
+      <ReservationToolbar filters={filters} onChange={changeFilters} />
 
       {!loading && (
-        <p className="flex flex-wrap items-center gap-x-3 text-sm text-gray-500 dark:text-white/60" aria-live="polite">
-          <span>{groups.length} réservation{groups.length > 1 ? "s" : ""}</span>
-          {selectedIds.size > 0 && (
-            <span>
-              {selectedIds.size} sélectionnée{selectedIds.size > 1 ? "s" : ""} ·{" "}
+        <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2 text-sm text-gray-600 dark:text-white/60">
+          {selectedIds.size > 0 ? (
+            <>
+              <span className="font-medium text-gray-900 dark:text-white">{selectedIds.size} sélectionnée{selectedIds.size > 1 ? "s" : ""}</span>
+              <ExportMenu label="Exporter la sélection" busy={exportingPdf} onCsv={() => downloadCsv(selectedRows())} onPdf={() => downloadPdf(selectedRows(), "selection")} />
               <button onClick={() => setSelectedIds(new Set())} className="underline underline-offset-2 cursor-pointer">Désélectionner</button>
-            </span>
+            </>
+          ) : (
+            <>
+              <span aria-live="polite">{groups.length} réservation{groups.length > 1 ? "s" : ""}</span>
+              <ActiveFilters filters={filters} onChange={changeFilters} />
+              {hasFilters && <button onClick={clearFilters} className="underline underline-offset-2 cursor-pointer">Tout effacer</button>}
+            </>
           )}
-          {hasFilters && <button onClick={clearFilters} className="underline underline-offset-2 cursor-pointer">Effacer les filtres</button>}
-        </p>
+        </div>
       )}
 
-      {view === "calendar" ? (
-        <ReservationCalendar bookings={filtered} groups={groups} onSelect={setSelected} />
-      ) : (
-        <ReservationTable
-          groups={groups}
-          loading={loading}
-          filtered={hasFilters}
-          onClearFilters={clearFilters}
-          selectedIds={selectedIds}
-          savingIds={savingIds}
-          onToggleOne={toggleOne}
-          onToggleAll={toggleAllFiltered}
-          allSelected={allFilteredSelected}
-          someSelected={someFilteredSelected}
-          onRowClick={setSelected}
-          onStatusChange={requestStatus}
-          onDelete={setDeleteTarget}
-        />
-      )}
+      <ReservationTable
+        groups={groups}
+        loading={loading}
+        filtered={hasFilters}
+        onClearFilters={clearFilters}
+        selectedIds={selectedIds}
+        savingIds={savingIds}
+        onToggleOne={toggleOne}
+        onToggleAll={toggleAllFiltered}
+        allSelected={allFilteredSelected}
+        someSelected={someFilteredSelected}
+        onRowClick={setSelected}
+        onStatusChange={requestStatus}
+      />
 
       <ReservationDetailSheet
         group={selected}
         onOpenChange={(open) => !open && setSelected(null)}
         onStatusChange={requestStatus}
         onSaved={() => { refreshAdminCounts(); return load(); }}
+        onDelete={setDeleteTarget}
         statusSaving={selected ? savingIds.has(selected.id) : false}
       />
 

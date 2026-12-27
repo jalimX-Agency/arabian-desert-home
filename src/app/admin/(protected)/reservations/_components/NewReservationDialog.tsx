@@ -52,6 +52,7 @@ export function NewReservationDialog({ open, onOpenChange, onCreated }: NewReser
   const [lang, setLang] = useState<ReservationLang>("fr");
   const [notifyClient, setNotifyClient] = useState(true);
   const [items, setItems] = useState<EditableItem[]>([emptyItem("EUR")]);
+  const [addedKey, setAddedKey] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -71,6 +72,12 @@ export function NewReservationDialog({ open, onOpenChange, onCreated }: NewReser
   useEffect(() => {
     setItems((prev) => prev.map((it) => (it.currency === currency ? it : { ...it, currency })));
   }, [currency]);
+
+  function addItem() {
+    const item = emptyItem(currency);
+    setItems((prev) => [...prev, item]);
+    setAddedKey(item.key);
+  }
 
   function updateItem(key: string, patch: Partial<EditableItem>) {
     setItems((prev) => prev.map((it) => (it.key === key ? { ...it, ...patch } : it)));
@@ -224,7 +231,7 @@ export function NewReservationDialog({ open, onOpenChange, onCreated }: NewReser
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <p className="text-xs uppercase tracking-widest text-gray-400">Prestations ({items.length})</p>
-              <Button variant="outline" size="sm" onClick={() => setItems((prev) => [...prev, emptyItem(currency)])} className="cursor-pointer text-xs">
+              <Button variant="outline" size="sm" onClick={addItem} className="cursor-pointer text-xs">
                 <Plus className="w-3.5 h-3.5" /> Ajouter
               </Button>
             </div>
@@ -232,12 +239,18 @@ export function NewReservationDialog({ open, onOpenChange, onCreated }: NewReser
               <ItemCard
                 key={item.key}
                 item={item}
+                justAdded={item.key === addedKey}
                 catalog={catalog}
                 computedPrice={(it) => computeItemPrice(it, catalog)}
                 onChange={(patch) => updateItem(item.key, patch)}
                 onRemove={() => setItems((prev) => (prev.length > 1 ? prev.filter((it) => it.key !== item.key) : prev))}
               />
             ))}
+            {items.length > 1 && (
+              <Button variant="outline" onClick={addItem} className="w-full border-dashed cursor-pointer">
+                <Plus className="w-3.5 h-3.5" /> Ajouter une prestation
+              </Button>
+            )}
           </div>
 
           <div className="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-white/5">

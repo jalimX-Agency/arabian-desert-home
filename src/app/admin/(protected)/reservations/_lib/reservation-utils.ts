@@ -2,6 +2,8 @@ import { localDay } from "@/lib/calendar-day";
 import { format } from "date-fns";
 import { sumMoney } from "@/lib/money";
 import { fr } from "date-fns/locale";
+import { addDaysISO, toISODay } from "@/lib/tent-stay";
+import { reservationReference } from "@/lib/deposit";
 
 export interface Booking {
   id: string;
@@ -69,6 +71,8 @@ export const statusColors: Record<string, string> = {
 /** A confirmed reservation reads differently once money was received for it. */
 export const CONFIRMED_PAID = "confirmed_paid";
 export const CONFIRMED_UNPAID = "confirmed_unpaid";
+/** Everything still waiting for something: an answer, an advance or a check. */
+export const TODO = "todo";
 export const confirmedFilterLabel: Record<string, string> = {
   [CONFIRMED_PAID]: "Confirmée, acompte reçu",
   [CONFIRMED_UNPAID]: "Confirmée, sans acompte",
@@ -81,6 +85,7 @@ export function matchesStatus(b: Booking, filter: string): boolean {
   if (filter === "all") return true;
   if (filter === CONFIRMED_PAID) return b.status === "confirmed" && hasPayment(b);
   if (filter === CONFIRMED_UNPAID) return b.status === "confirmed" && !hasPayment(b);
+  if (filter === TODO) return ["pending", "awaiting_payment", "payment_review"].includes(b.status);
   return b.status === filter;
 }
 
@@ -158,7 +163,8 @@ export function groupBookings(bookings: Booking[]): ReservationGroup[] {
     if (!map.has(key)) map.set(key, []);
     map.get(key)!.push(b);
   }
-  return Array.from(map.entries()).map(([id, items]) => ({ id, items }));
+  // Oldest line first: a line added later must not make the reservation look newly received.
+  return Array.from(map.entries()).map(([id, items]) => ({ id, items: items.sort((a, b) => a.createdAt.localeCompare(b.createdAt)) }));
 }
 
 export function groupTotalAmount(g: ReservationGroup): number {
@@ -189,8 +195,72 @@ export function groupReservationDate(g: ReservationGroup): Date {
   return new Date(g.items[0].createdAt);
 }
 
-export const timeFilterOptions = ["all", "upcoming", "past"] as const;
-export type TimeFilter = (typeof timeFilterOptions)[number];
+export const periodLabel = {
+  all: "Toutes les dates",
+  upcoming: "À venir",
+  today: "Aujourd'hui",
+  tomorrow: "Demain",
+  week: "7 prochains jours",
+  month: "D'ici la fin du mois",
+  past: "Passées",
+  range: "Choisir des dates…",
+};
+export type Period = keyof typeof periodLabel;
+
+export interface ListFilters {
+  search: string;
+  status: string;
+  service: string;
+  channel: string;
+  period: Period;
+  from: string;
+  to: string;
+  sort: SortMode;
+}
+export const NO_FILTERS: ListFilters = {
+  search: "", status: "all", service: "all", channel: "all", period: "all", from: "", to: "", sort: "reservationDate",
+};
+
+/** First and last day of a period (empty = open), or null when it is not made of days. */
+function periodDays(f: ListFilters): [string, string] | null {
+  const today = toISODay(new Date());
+  switch (f.period) {
+    case "today": return [today, today];
+    case "tomorrow": return [addDaysISO(today, 1), addDaysISO(today, 1)];
+    case "week": return [today, addDaysISO(today, 6)];
+    case "month": return [today, toISODay(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0))];
+    case "range": return f.from || f.to ? [f.from, f.to] : null;
+    default: return null;
+  }
+}
+
+/** The reservations that pass the filters, always with ALL their lines: one opened with only
+ *  some of them would be saved with a wrong total. */
+export function filterGroups(groups: ReservationGroup[], f: ListFilters): ReservationGroup[] {
+  const search = f.search.trim().toLowerCase();
+  const days = periodDays(f);
+  const found = groups.filter((g) => {
+    if (f.channel !== "all" && groupChannel(g) !== f.channel) return false;
+    if (f.period === "past" && !isGroupPast(g)) return false;
+    if (f.period === "upcoming" && isGroupPast(g)) return false;
+    if (search) {
+      const text = g.items.map((b) => `${b.firstName} ${b.lastName} ${b.email} ${b.phone ?? ""}`).join(" ");
+      if (!`${text} ${reservationReference(g.id)}`.toLowerCase().includes(search)) return false;
+    }
+    return g.items.some((b) => {
+      if (!matchesStatus(b, f.status)) return false;
+      if (f.service !== "all" && b.serviceType !== f.service) return false;
+      if (!days) return true;
+      const date = earliestDate(b);
+      if (!date) return false;
+      const day = toISODay(date);
+      return (!days[0] || day >= days[0]) && (!days[1] || day <= days[1]);
+    });
+  });
+  const sorted = sortGroups(found, f.sort);
+  // Past stays: the latest first.
+  return f.period === "past" && f.sort === "checkin" ? sorted.reverse() : sorted;
+}
 
 /** True once the reservation's last day (departure or activity) is before today: guests still
  *  on site are not "past". A reservation with no date at all is never "past". */
@@ -210,14 +280,12 @@ export function groupMainItem(g: ReservationGroup): Booking {
 /** Booking platforms write to their own guests: no cancellation email from us. */
 export const OTA_CHANNELS = ["booking.com", "expedia", "trip.com"];
 
-export const sortModeOptions = ["reservationDate", "checkin", "range"] as const;
-export type SortMode = (typeof sortModeOptions)[number];
+export type SortMode = "reservationDate" | "checkin";
 
-/** Orders reservations either by soonest check-in (also used while browsing a
- *  date range) or by most recent submission — the list's default. */
+/** Orders reservations by soonest check-in, or by most recent submission — the list's default. */
 export function sortGroups(groups: ReservationGroup[], sortMode: SortMode): ReservationGroup[] {
   const sorted = [...groups];
-  if (sortMode === "checkin" || sortMode === "range") {
+  if (sortMode === "checkin") {
     sorted.sort((a, b) => {
       const da = groupNearestDate(a);
       const db = groupNearestDate(b);
@@ -230,23 +298,6 @@ export function sortGroups(groups: ReservationGroup[], sortMode: SortMode): Rese
     sorted.sort((a, b) => groupReservationDate(b).getTime() - groupReservationDate(a).getTime());
   }
   return sorted;
-}
-
-interface CalendarEntry {
-  booking: Booking;
-  date: Date;
-  label: string;
-}
-
-export function bookingCalendarEntries(b: Booking): CalendarEntry[] {
-  if (b.serviceType === "suite") {
-    const entries: CalendarEntry[] = [];
-    if (b.checkIn) entries.push({ booking: b, date: localDay(b.checkIn), label: "Arrivée" });
-    if (b.checkOut) entries.push({ booking: b, date: localDay(b.checkOut), label: "Départ" });
-    return entries;
-  }
-  if (b.date) return [{ booking: b, date: localDay(b.date), label: serviceTypeLabel[b.serviceType] ?? b.serviceType }];
-  return [];
 }
 
 function csvField(value: string | number): string {

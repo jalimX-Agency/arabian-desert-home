@@ -1,6 +1,10 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
+import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
+import { parseISODay } from "@/lib/tent-stay";
 import {
   Select,
   SelectContent,
@@ -12,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { serviceTypeOptions, serviceTypeLabel } from "../_lib/reservation-utils";
-import { foreignRate, hasWrongDates, type EditableItem, type ServiceType, type Catalog } from "../_lib/item-types";
+import { foreignRate, hasWrongDates, isItemValid, type EditableItem, type ServiceType, type Catalog } from "../_lib/item-types";
 import { MoneyInput } from "@/components/admin/MoneyInput";
 import { formatMoney } from "@/lib/money";
 import { isReveillonPackage, reveillonLine, stayIncludesReveillonNight, withReveillonPackage } from "@/lib/reveillon";
@@ -23,13 +27,64 @@ interface ItemCardProps {
   computedPrice: (item: EditableItem) => number;
   onChange: (patch: Partial<EditableItem>) => void;
   onRemove: () => void;
+  /** Just added by the admin: brought into view, focused and outlined for a moment. */
+  justAdded?: boolean;
+  /** Starts as one summary line, for a reservation that holds many. */
+  startCollapsed?: boolean;
 }
 
-export function ItemCard({ item, catalog, computedPrice, onChange, onRemove }: ItemCardProps) {
+const day = (iso: string) => { const d = parseISODay(iso); return d ? format(d, "d MMM yyyy", { locale: fr }) : ""; };
+
+function lineName(item: EditableItem, catalog: Catalog): string {
+  const name = item.serviceType === "suite" ? catalog.suites.find((s) => s.id === item.suiteId)?.name
+    : item.serviceType === "activity" ? catalog.activities.find((a) => a.id === item.activityId)?.name
+    : item.serviceType === "daypass" ? catalog.dayPasses.find((p) => p.id === item.dayPassId)?.name
+    : item.label;
+  return `${name || serviceTypeLabel[item.serviceType]}${item.quantity > 1 ? ` × ${item.quantity}` : ""}`;
+}
+
+export function ItemCard({ item, catalog, computedPrice, onChange, onRemove, justAdded, startCollapsed }: ItemCardProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(!startCollapsed);
+  const [outlined, setOutlined] = useState(!!justAdded);
+
+  useEffect(() => {
+    if (!justAdded || !ref.current) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    ref.current.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+    ref.current.querySelector<HTMLElement>("[role=combobox]")?.focus({ preventScroll: true });
+    const timer = setTimeout(() => setOutlined(false), 2500);
+    return () => clearTimeout(timer);
+  }, [justAdded]);
+
   const cancelledByClient = item.status === "cancelled";
   const rateCurrency = foreignRate(item, catalog);
+  if (!open) {
+    const when = item.serviceType === "suite" ? [item.checkIn, item.checkOut].map(day).filter(Boolean).join(" → ") : day(item.date);
+    const people = [item.guests > 0 && `${item.guests} ad.`, item.children > 0 && `${item.children} enf.`].filter(Boolean).join(" + ");
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-expanded={false}
+        className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer ${cancelledByClient ? "border-red-200 dark:border-red-500/30" : "border-gray-200 dark:border-white/10"}`}
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium text-gray-900 dark:text-white">{lineName(item, catalog)}</span>
+          <span className="block text-xs text-gray-500 dark:text-white/60">
+            {[when, people, reveillonLine(item, "", "fr") && "Réveillon inclus"].filter(Boolean).join(" · ")}
+          </span>
+          {cancelledByClient && <span className="block text-xs font-medium text-red-600 dark:text-red-400">Annulée par le client</span>}
+          {(!isItemValid(item) || rateCurrency) && <span className="block text-xs font-medium text-red-600 dark:text-red-400">À compléter</span>}
+        </span>
+        <span className="shrink-0 text-sm font-medium tabular-nums text-gray-900 dark:text-white">{formatMoney(item.totalAmount)} {item.currency}</span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-gray-400" />
+      </button>
+    );
+  }
+
   return (
-    <div className={`rounded-xl border p-4 space-y-3 ${cancelledByClient ? "border-red-200 dark:border-red-500/30 bg-red-50/40 dark:bg-red-500/[0.04]" : "border-gray-200 dark:border-white/10"}`}>
+    <div ref={ref} className={`rounded-xl border p-4 space-y-3 scroll-my-24 transition-shadow duration-500 ${outlined ? "ring-2 ring-primary" : ""} ${cancelledByClient ? "border-red-200 dark:border-red-500/30 bg-red-50/40 dark:bg-red-500/[0.04]" : "border-gray-200 dark:border-white/10"}`}>
       {reveillonLine(item, "", "fr") && (
         <div className="flex items-center gap-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-400 uppercase tracking-widest">
           <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
@@ -57,13 +112,26 @@ export function ItemCard({ item, catalog, computedPrice, onChange, onRemove }: I
             {serviceTypeOptions.map((s) => <SelectItem key={s} value={s}>{serviceTypeLabel[s]}</SelectItem>)}
           </SelectContent>
         </Select>
+        <div className="flex items-center gap-1">
         <button
+          type="button"
+          onClick={() => setOpen(false)}
+          title="Réduire"
+          aria-label="Réduire cette prestation"
+          className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+        >
+          <ChevronUp className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
           onClick={onRemove}
+          aria-label="Supprimer cette prestation"
           title={cancelledByClient ? "Retirer cette prestation annulée" : "Supprimer"}
-          className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-500/10 text-gray-300 dark:text-white/20 hover:text-red-500 transition-colors cursor-pointer"
+          className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-500/10 text-gray-400 dark:text-white/40 hover:text-red-500 transition-colors cursor-pointer"
         >
           <Trash2 className="w-3.5 h-3.5" />
         </button>
+        </div>
       </div>
 
       {item.serviceType === "custom" && (
